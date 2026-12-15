@@ -297,20 +297,30 @@ class StageTests(unittest.TestCase):
             decision=dict(prefix_sha256='d'*64, other_arguments_sha256=canonical_hash({'y': 1})))
         manifest = dict(format=SOURCE_PROBE_FORMAT, cases={task: case})
         config = dict(self.config, contextual=dict(self.config['contextual'], variant='witnesses', top_k=4, horizon_steps=4))
-        for arm in evidence.WITNESS_POLICIES:
+        groups = {}
+        family = [consumer, '/value', 'x', 'int', [first, rival]]
+        for base in ('c', 'd'):
+            evidence.record_exclusions(groups, canonical_hash(family), family, base*64, 1)
+        for arm in evidence.WITNESS_POLICIES+evidence.IDENTIFICATION_ARMS:
+            identification = arm in evidence.IDENTIFICATION_ARMS
+            active_pool = groups if identification else pool
+            config['contextual']['variant'] = 'identification' if identification else 'witnesses'
             folder = self.runtime.root/arm
             dispatcher = dispatcher_class()(folder/'registry.json', Backend(), initial_registry=registry)
             protocol = dict(format=OPERAND_PROBE_FORMAT, mode='deployed', split='test', witness_arm=arm,
-                witness_tool_budget=3, witness_pool_sha256=canonical_hash(pool), source_cases_sha256=canonical_hash(manifest),
+                witness_tool_budget=3, witness_pool_sha256=canonical_hash(active_pool), source_cases_sha256=canonical_hash(manifest),
                 checkpoint_sha256='a'*64, dataset_sha256='b'*64, protocol_sha256='c'*64, source_sha256='d'*64,
                 environment_sha256='e'*64)
             runtime = Runtime(config, dispatcher, encoder=Encoder(), probe_root=folder,
                 operand_probe=protocol, source_manifest=manifest)
-            runtime.engine.witness_pool = deepcopy(pool)
-            banks, _ = evidence.fit_witness_banks(runtime.engine.registry['operands'], pool, runtime.engine.options['limit'])
-            roles, _ = evidence.fit_role_banks(runtime.engine.registry['operands'], pool, runtime.engine.options['limit'],
-                arms=evidence.ORDER_ARMS)
-            banks.update(roles)
+            runtime.engine.witness_pool = deepcopy(active_pool)
+            memory, limit = runtime.engine.registry['operands'], runtime.engine.options['limit']
+            if identification:
+                banks, _ = evidence.fit_identification_banks(memory, groups, limit)
+            else:
+                banks, _ = evidence.fit_witness_banks(memory, pool, limit)
+                roles, _ = evidence.fit_role_banks(memory, pool, limit, arms=evidence.ORDER_ARMS)
+                banks.update(roles)
             if arm in evidence.MATCH_ARMS:
                 family = [consumer, '/value', 'x', 'int', [first, rival]]
                 runtime.engine.match_pool = {canonical_hash(family): dict(family=family,
@@ -330,13 +340,77 @@ class StageTests(unittest.TestCase):
             runtime.observe(episode, 'add', dict(value=7), success=True, version=first, arguments=inputs)
             runtime.observe(episode, 'report', dict(value=9), success=True, version=rival, arguments=inputs)
             hints = runtime.select(episode)['operand_hints']
-            self.assertEqual(bool(hints), arm != 'alias')
+            self.assertEqual(bool(hints), arm not in ('alias', 'gated'))
             runtime.assistant(episode, 'Use the tool input')
             runtime.observe(episode, 'format', 8, success=True, version=consumer, arguments=dict(x=7, y=1), source_consumer=True)
             self.assertTrue(runtime.check(episode, 'format', {}, [])['blocked'])
             runtime.finish(episode)
             receipt = json.loads((folder/'outcomes.jsonl').read_text(encoding='utf-8'))['witness_deployment']
             self.assertEqual((receipt['calls'], receipt['result'], receipt['oracle']), (3, 'correct', 'passed'))
+    def test_identification_hides_prior_links_and_ignores_revised_training_goals(self):
+        root = self.runtime.root/'unprompted'
+        root.mkdir()
+        config = dict(self.config, root=str(root), registry_path=str(root/'registry.json'),
+            contextual=dict(self.config['contextual'], variant='identification', top_k=4))
+        registry = deepcopy(self.dispatcher.registry)
+        source, target = (registry['aliases'][name] for name in ('add', 'format'))
+        registry['operands'] = new_operands(contrast=True)
+        registry['operands']['targets'][target] = [[source, '/value', 'x']]
+        registry['operand_recurrence'] = new_operands()
+        dispatcher = dispatcher_class()(config['registry_path'], Backend(), initial_registry=registry)
+        runtime = Runtime(config, dispatcher, encoder=Encoder())
+        for split in ('train', 'validation'):
+            episode = runtime.begin('Find an argument', PLAN, split=split)
+            runtime.select(episode)
+            runtime.assistant(episode, 'Collect a result')
+            runtime.observe(episode, 'add', {'value': 19}, success=True, version=source)
+            shown = runtime.select(episode)['operand_hints']
+            self.assertEqual(bool(shown), split == 'validation')
+            if split == 'train':
+                runtime.revise(episode, 'Find another argument', PLAN)
+                self.assertFalse(runtime.context(episode)['operand_policy']['allow_write'])
+    def test_identification_freezes_evidence_across_batches_and_restores_before_retraction(self):
+        root = self.runtime.root/'identification'
+        root.mkdir()
+        config = dict(self.config, root=str(root), registry_path=str(root/'registry.json'),
+            contextual=dict(self.config['contextual'], variant='identification', top_k=4, frozen_batches=2))
+        dispatcher = dispatcher_class()(config['registry_path'], Backend(), initial_registry=self.dispatcher.registry)
+        runtime = Runtime(config, dispatcher, encoder=Encoder())
+        versions = dispatcher.registry['aliases']
+        def prefix(question, split, values):
+            episode = runtime.begin(question, PLAN, split=split)
+            runtime.select(episode)
+            runtime.assistant(episode, 'Read the values')
+            for name, value in zip(('add', 'report', 'verify'), values, strict=True):
+                runtime.observe(episode, name, dict(value=value), success=True, version=versions[name],
+                    arguments=dict(x=2, y=3))
+            return episode, runtime.select(episode)['operand_hints']
+        for index, values in enumerate([(7, 7, 9), (11, 13, 11), (17, 17, 19), (21, 23, 21), (8, 9, 10), (8, 9, 10)]):
+            for success in (True, False):
+                episode, hints = prefix(f'Use value {index}', 'train', values)
+                self.assertEqual(hints, [])
+                runtime.assistant(episode, 'Consume the value')
+                x = values[0] if success and index < 4 else 100
+                runtime.observe(episode, 'format', x+1, success=True, version=versions['format'],
+                    arguments=dict(x=x, y=1), source_consumer=True)
+                runtime.finish(episode, task_success=success)
+            runtime.release_completed()
+            if index % 2:
+                state = json.loads(json.dumps(runtime.snapshot()))
+                self.assertEqual(set(state['contextual']['witness_bank_hashes']), set(evidence.IDENTIFICATION_ARMS))
+                self.assertNotIn('match_pool', state['contextual'])
+                dispatcher = dispatcher_class()(config['registry_path'], Backend())
+                runtime = Runtime(config, dispatcher, encoder=Encoder())
+                runtime.restore(state)
+            episode, hints = prefix('Validation question', 'validation', (31, 32, 33))
+            self.assertEqual(bool(hints), index in (3, 4))
+            runtime.finish(episode)
+            runtime.release_completed()
+        self.assertEqual(runtime.engine.witness_totals['rollouts'], 12)
+        corrupt = runtime.engine.state()
+        corrupt['witness_pool'].clear()
+        with self.assertRaises(ValueError):
+            runtime.engine.restore(corrupt)
     def test_match_pool_survives_restart_and_never_learns_from_failed_rollouts(self):
         root = self.runtime.root/'matches'
         root.mkdir()

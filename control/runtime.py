@@ -251,12 +251,13 @@ class Runtime:
         self.arm, self.root = config["arm"], Path(config["root"]).resolve()
         self.operand_probe = None
         if operand_probe is not None:
-            from control.evidence import operand_probe as validate_probe
+            from control.evidence import IDENTIFICATION_ARMS, operand_probe as validate_probe
             from control.stage import BINDING_MODES
             if probe_root is None or (config.get('contextual') or {}).get('variant') not in BINDING_MODES:
                 raise ValueError('Operand probes require an isolated operand-memory runtime')
             self.operand_probe = validate_probe(operand_probe)
-            if 'witness_arm' in self.operand_probe and (config['contextual']['variant'] != 'witnesses'
+            study = 'identification' if self.operand_probe.get('witness_arm') in IDENTIFICATION_ARMS else 'witnesses'
+            if 'witness_arm' in self.operand_probe and (config['contextual']['variant'] != study
                     or self.operand_probe['witness_tool_budget'] != config['contextual']['horizon_steps']-1):
                 raise ValueError('Witness deployment must preserve its training tool budget')
         self.source_cases = {}
@@ -455,6 +456,9 @@ class Runtime:
         if 'operand_frontiers' in context:
             context['operand_frontiers'] = {}
             context.pop('operand_frontier', None)
+        if self.engine and self.engine.identification:
+            # A changed goal cannot testify under the original base question.
+            context['operand_policy']['allow_write'] = False
         if self.collect_source_traces or self.source_cases:
             context['source_revised'] = True
             for key in ('source_trace_frontier', 'source_trace_consumers', 'source_shadow', 'source_anchor', 'source_choice_history'):

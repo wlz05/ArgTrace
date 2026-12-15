@@ -479,23 +479,30 @@ class RuntimeTests(unittest.TestCase):
         from control.isolation import SandboxInfrastructureError
         execute = actor_method('_execute_runtime_tool')
         self.runtime.config['value_contracts'] = False
-        for text in ('Search error: retrieval HTTP status 503', 'An error occurred', '', None):
+        for text in ('Search error: retrieval HTTP status 503', 'An error occurred', '', None, TimeoutError()):
             call = Mock(return_value=text)
-            actor = SimpleNamespace(method_runtime=self.runtime,
-                tool_manager=SimpleNamespace(functions=[], _call_tool=call), graphrag_engine=None, mcps={})
+            if isinstance(text, Exception):
+                call.side_effect = text
+            actor = SimpleNamespace(method_runtime=self.runtime, tool_manager=SimpleNamespace(functions=[]),
+                graphrag_engine=None, mcps={})
             episode = self.runtime.begin('sum', PLAN, split='train')
-            with self.subTest(text=text), self.assertRaises(SandboxInfrastructureError):
+            with self.subTest(text=text), self.assertRaises(SandboxInfrastructureError), patch.dict(
+                    'sys.modules', {'envs.tools.local': SimpleNamespace(witnessed_search=call)}):
                 asyncio.run(execute(actor, {'name': 'search', 'args': {'query': 'question'},
                     '_runtime_context': episode}))
             self.assertEqual(self.runtime.context(episode)['invocations'], [])
             call.assert_called_once()
 
     def test_search_input_errors_are_recoverable_and_empty_results_are_valid(self):
+        from control.search import response
         execute = actor_method('_execute_runtime_tool')
         self.runtime.config['value_contracts'] = False
-        call = Mock(return_value='No relevant documents found')
-        actor = SimpleNamespace(method_runtime=self.runtime,
-            tool_manager=SimpleNamespace(functions=[], _call_tool=call), graphrag_engine=None, mcps={})
+        call = Mock(return_value=response('question', 3, {'result': [[]]}))
+        adapter = patch.dict('sys.modules', {'envs.tools.local': SimpleNamespace(witnessed_search=call)})
+        adapter.start()
+        self.addCleanup(adapter.stop)
+        actor = SimpleNamespace(method_runtime=self.runtime, tool_manager=SimpleNamespace(functions=[]),
+            graphrag_engine=None, mcps={})
         for arguments in ({'query': ''}, {'query': 'question', 'topk': True}, {'query': 'q', 'unexpected': 1}):
             episode = self.runtime.begin('sum', PLAN, split='train')
             result = json.loads(asyncio.run(execute(actor, {'name': 'search', 'args': arguments,
@@ -504,6 +511,8 @@ class RuntimeTests(unittest.TestCase):
         call.assert_not_called()
         episode = self.runtime.begin('sum', PLAN, split='train')
         asyncio.run(execute(actor, {'name': 'search', 'args': {'query': 'question'}, '_runtime_context': episode}))
+        call.assert_called_once_with('question', 3)
+        self.assertEqual(self.runtime.context(episode)['document_searches'][0]['hits'], [])
         self.assertTrue(self.runtime.context(episode)['invocations'][-1]['success'])
     def test_quarantined_tool_is_not_recorded_as_observed_version(self):
         actor = SimpleNamespace(method_runtime=self.runtime, tool_manager=SimpleNamespace(functions=[{

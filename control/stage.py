@@ -12,7 +12,7 @@ from control import bandit, drift, dynamic, evidence, fatigue, mixing as fusion,
 from control.context import embedding
 from control.context import visible
 FORMAT = 'evocond_contextual_stage_v6'
-BINDING_MODES = ('explicit', 'recurrence', 'dataflow', 'witnesses')
+BINDING_MODES = ('explicit', 'recurrence', 'dataflow', 'witnesses', 'identification')
 OPERAND_MODES = ('references', *BINDING_MODES)
 DEFAULTS = dict(recall=12, top_k=3, neighbors=8, horizon=128, limit=64, bandwidth=1.0, decay=1.0,
                 shrinkage=1.0, epsilon=.2, rollouts=8, seed=42, variant='full', horizon_steps=7,
@@ -73,17 +73,20 @@ class Engine:
         self.options = settings(runtime.config['contextual'])
         self.operand_mode = self.options['variant'] in OPERAND_MODES
         self.operand_memory = self.options['variant'] in BINDING_MODES
-        self.operand_inference = self.options['variant'] in ('recurrence', 'dataflow', 'witnesses')
-        self.witness_study = self.options['variant'] == 'witnesses'
+        self.identification = self.options['variant'] == 'identification'
+        self.witness_study = self.identification or self.options['variant'] == 'witnesses'
+        self.operand_inference = self.witness_study or self.options['variant'] in ('recurrence', 'dataflow')
         self.encoder, self.encoder_id = runtime.encoder, runtime.config['encoder_id']
         self.phase, self.groups, self.logs = 0, {}, []
         registry = identity.attach(runtime.dispatcher.registry)
         registry.setdefault('relations', relations.new(**{key: self.options[key] for key in ('horizon', 'limit', 'bandwidth', 'decay', 'shrinkage')}))
         if self.operand_memory and 'operands' not in registry:
-            contrast = self.options['variant'] in ('dataflow', 'witnesses')
+            contrast = self.witness_study or self.options['variant'] == 'dataflow'
             registry['operands'] = evidence.new_operands(contrast=contrast)
             if contrast:
                 registry['operand_recurrence'] = evidence.new_operands()
+        if self.identification and registry['operands']['format'] != evidence.CONTRAST_BINDINGS:
+            raise ValueError('Identification needs pre-decision producer groups')
         runtime.dispatcher.replace_registry(registry, expected_sha256=dynamic.digest(runtime.dispatcher.registry))
         self.alignment = identity.initialize(registry, self.encoder, self.encoder_id)
         if self.operand_mode or self.options['variant'] in ('simple', 'noidentity'):
@@ -100,13 +103,16 @@ class Engine:
         self.operand_window = (set(), {})
         self.recurrence_window = {}
         self.witness_pool = {}
-        self.match_pool = {} if self.witness_study else None
+        self.match_pool = {} if self.options['variant'] == 'witnesses' else None
         self.witness_totals = dict(rollouts=0, calls=0)
         self.witness_bank_hashes = {}
         self.actor = runtime.policy_hash
         self.freeze()
     def freeze(self):
         self.registry = deepcopy(self.runtime.dispatcher.registry)
+        # Validation between batches reads the last published evidence and registry together.
+        if self.pending_registry is None:
+            self.published_pool = self.witness_pool
         self.witness_deployment = None
         # Eq. (19): b_e binds adoption credit to actor, bank and read geometry.
         self.bottom = dynamic.digest(dict(actor=self.actor, encoder=self.encoder_id, adoption_protocol=bandit.PROTOCOL, registry=dynamic.digest(self.registry),
@@ -120,16 +126,19 @@ class Engine:
             teacher=dynamic.digest(self.teacher), teacher_bottom=self.teacher_bottom, options=self.options, **witness_identity))
     def deployed_witness_memory(self):
         probe = self.runtime.operand_probe or {}
-        arm = probe.get('witness_arm')
+        arm = probe.get('witness_arm', 'stable' if self.identification and self.witness_bank_hashes else None)
         if arm is None:
             return self.registry['operands'], None
         if self.witness_deployment is None:
-            if not self.witness_study or dynamic.digest(self.witness_pool) != probe['witness_pool_sha256']:
+            if not self.witness_study or ('witness_arm' in probe and
+                    dynamic.digest(self.published_pool) != probe['witness_pool_sha256']):
                 raise ValueError('Witness deployment does not match the restored training pool')
             base = self.registry['operands']
             if base['proposals']:
                 raise ValueError('Matched witness arms require a shared explicit-only bank')
-            if arm in evidence.MATCH_ARMS:
+            if self.identification:
+                banks, support = evidence.fit_identification_banks(base, self.published_pool, self.options['limit'])
+            elif arm in evidence.MATCH_ARMS:
                 banks, support = evidence.fit_match_banks(base, self.match_pool, self.options['limit'])
             elif arm in evidence.ORDER_ARMS:
                 banks, support = evidence.fit_role_banks(base, self.witness_pool, self.options['limit'],
@@ -197,8 +206,12 @@ class Engine:
             train = context['split'] == 'train'
             # Keep every rollout and revisit of a base question in one exposure arm.
             draw = dynamic.digest(['operand_proposals', self.options['seed'], base])
-            visible = not train or draw[0] in '01234567'
+            visible = not train or (not self.identification and draw[0] in '01234567')
             active = bool(evidence.operand_proposals(self.registry['operands']))
+            if self.identification and visible and self.witness_bank_hashes:
+                arm = (self.runtime.operand_probe or {}).get('witness_arm', 'stable')
+                _, deployment = self.deployed_witness_memory()
+                active = bool(deployment['support']['eligible_groups'][arm])
             context['operand_policy'] = dict(show_proposals=visible, proposals_in_bank=active,
                 allow_write=train and (not visible or not active))
         ordinal = self.groups.get(base, 0) if context['split'] == 'train' else 0
@@ -386,7 +399,8 @@ class Engine:
             visible = context.get('operand_policy', {}).get('show_proposals', False)
             operand_probe = self.runtime.operand_probe
             hints = []
-            if self.operand_memory:
+            # Learn from unprompted copies, including when explicit links already exist.
+            if self.operand_memory and (visible or not self.identification):
                 memory, _ = self.deployed_witness_memory()
                 hints = evidence.operands(memory, registry['semantic'], output['schemas'], context['calls'], allow_proposals=visible)
             if operand_probe is not None:
@@ -519,12 +533,16 @@ class Engine:
                     for row in rows:
                         if row['terminal_success'] and (not self.operand_inference or row['operand_policy']['allow_write']):
                             repeated = set() if recurrence else None
-                            orders = {} if self.witness_study else None
+                            orders = {} if self.witness_study and not self.identification else None
+                            groups_pool = pool if self.identification else matches
                             links, candidates = evidence.operand_observations(row['calls'],
                                 row['dispatcher'].registry['semantic'], infer=self.operand_inference,
                                 frontiers=row['operand_frontiers'] if contrast else None, recurrence=repeated,
-                                orders=orders, matches=(matches, base) if matches is not None else None)
+                                orders=orders, matches=(groups_pool, base) if groups_pool is not None else None,
+                                identification=self.identification)
                             explicit.update(links)
+                            if self.identification:
+                                continue
                             if self.witness_study:
                                 evidence.record_witnesses(pool, candidates, base, orders)
                             else:
@@ -558,9 +576,10 @@ class Engine:
                 registry['operand_recurrence'], operand_report['recurrence_shadow'] = evidence.publish_operands(
                     registry['operand_recurrence'], explicit, shadow, self.options['limit'])
             if self.witness_study:
-                banks, support = evidence.fit_witness_banks(registry['operands'], pool, self.options['limit'])
+                fit = evidence.fit_identification_banks if self.identification else evidence.fit_witness_banks
+                banks, support = fit(registry['operands'], pool, self.options['limit'])
                 witness_fit = dict(bank_hashes={arm: dynamic.digest(bank) for arm, bank in banks.items()}, support=support)
-                if all('orders' in row for row in pool.values()):
+                if not self.identification and all('orders' in row for row in pool.values()):
                     roles, witness_fit['order_support'] = evidence.fit_role_banks(
                         registry['operands'], pool, self.options['limit'], arms=evidence.ORDER_ARMS)
                     witness_fit['bank_hashes'].update({arm: dynamic.digest(bank) for arm, bank in roles.items()})
@@ -711,7 +730,12 @@ class Engine:
             raise ValueError('Contextual checkpoint is not at an actor-memory barrier')
         witness_identity = {}
         if self.witness_study:
-            evidence.validate_witness_pool(state.get('witness_pool'))
+            if self.identification:
+                evidence.validate_match_pool(state.get('witness_pool'), identification=True)
+                if 'match_pool' in state:
+                    raise ValueError('Identification requires one complete source pool')
+            else:
+                evidence.validate_witness_pool(state.get('witness_pool'))
             totals = state.get('witness_totals')
             if (not isinstance(totals, dict) or set(totals) != {'rollouts', 'calls'}
                     or any(type(value) is not int or value < 0 for value in totals.values())
@@ -720,7 +744,9 @@ class Engine:
             hashes = state.get('witness_bank_hashes')
             supported = tuple(set(evidence.WITNESS_ARMS+arms) for arms in
                 ((), evidence.ROLE_ARMS, (*evidence.ROLE_ARMS, 'conditional'), evidence.ORDER_ARMS[:-1], evidence.ORDER_ARMS))
-            if 'match_pool' in state:
+            if self.identification:
+                supported = (set(evidence.IDENTIFICATION_ARMS),)
+            elif 'match_pool' in state:
                 evidence.validate_match_pool(state['match_pool'])
                 witness_identity['match_sha256'] = dynamic.digest(state['match_pool'])
                 supported = (set(evidence.WITNESS_POLICIES),)

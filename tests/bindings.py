@@ -317,6 +317,20 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(sample['mixed_questions'], 1)
         self.assertTrue(sample['competing_directions'])
         self.assertIsNone(audit_script.witness_banks(family, {common: {None, right}, repeat: {None}, split: {right}}))
+    def test_equal_budget_control_never_selects_two_agreeing_questions_after_seeing_a_conflict(self):
+        from control import evidence
+        target, left, right = (c*64 for c in 'abc')
+        family = (target, '/id', 'x', left, right)
+        history = {'1'*64: {left}, '2'*64: {right}, '3'*64: {left}, '0'*64: {None, left}}
+        bank, sample = evidence.two_separations(family, history)
+        self.assertEqual(sample, dict(questions=['1'*64, '2'*64], agree=False))
+        self.assertEqual(bank['proposals'], {})
+        del history['2'*64]
+        bank, sample = evidence.two_separations(family, history)
+        self.assertEqual(sample['questions'], ['1'*64, '3'*64])
+        self.assertEqual(bank['proposals'], {target: [[left, '/id', 'x', right]]})
+        del history['1'*64]
+        self.assertIsNone(evidence.two_separations(family, history))
     def test_order_panel_separates_invocation_order_from_candidate_order(self):
         from control import evidence
         left, right, target = (v*64 for v in 'abc')
@@ -379,7 +393,7 @@ class DiagnosticTests(unittest.TestCase):
         pool = {evidence.canonical_hash(family): dict(family=family, questions={'1'*64: [3, 7], '2'*64: [5, 7]})}
         banks, _ = evidence.fit_match_banks(evidence.new_operands(contrast=True), pool, 2)
         prefix = [call_record(name, name, v, True, {}, {'id': i}) for i, (name, v) in enumerate(zip('abc', (a, b, c)))]
-        def panel(pair):
+        def panel(pair, stratum='complementary'):
             task = '3'*64
             case = dict(consumer=dict(tool_version=target, argument='x'),
                 decision=dict(other_arguments_sha256=evidence.canonical_hash({})))
@@ -395,10 +409,37 @@ class DiagnosticTests(unittest.TestCase):
             packet = dict(data=data, sha256=evidence.canonical_hash(data), votes=dict(recurrence=None, evocond=None))
             receipt = dict(status='sensitive', choice=packet, cells=cells, recency='decoy')
             test = dict(episodes={task: dict(source_substitution=receipt)})
-            return audit_script.match_panel(banks, tools, test, {task: case})['by_evidence']['complementary']
+            return audit_script.match_panel(banks, tools, test, {task: case})['by_evidence'][stratum]
         self.assertEqual(panel(prefix[:2])['decisions'], dict(singleton={'abstain': 1},
             frequency={'correct': 1}, intersection={'correct': 1}))
         self.assertEqual(panel(prefix[1:])['decisions']['intersection'], {'other': 1})
+        pool = {}
+        for base, mask in (('1', 3), ('2', 5)):
+            evidence.record_exclusions(pool, evidence.canonical_hash(family), family, base*64, mask)
+        banks, _ = evidence.fit_identification_banks(evidence.new_operands(contrast=True), pool, 2)
+        results = panel(prefix[:2], 'complementary_fragile')
+        self.assertEqual(results['coverage']['joint']['correct_per_choice'], 1)
+        self.assertIsNone(results['coverage']['stable']['correct_per_choice'])
+        self.assertEqual(panel(prefix[1:], 'complementary_fragile')['decisions']['joint'], {'other': 1})
+    def test_identification_final_requires_every_arm_and_reports_withdrawal(self):
+        from control import evidence
+        args = ['identifyfinal', '--input', 'gated', '--against', 'separation', '--joint', 'joint',
+            '--source-replay', 'replay', '--judge', 'judge', '--checkpoint', 'checkpoint']
+        with patch.object(audit_script, 'witness_deployment_report', return_value={}) as deploy:
+            with patch('sys.stderr'), self.assertRaises(SystemExit):
+                audit_script.main(args)
+            with patch('builtins.print'):
+                audit_script.main([*args, '--stable', 'stable'])
+            deploy.assert_called_once_with({arm: Path(arm) for arm in evidence.IDENTIFICATION_ARMS},
+                Path('replay'), Path('judge'), Path('checkpoint'))
+        task = 'a'*64
+        choices = dict(gated='abstain', separation='wrong', joint='wrong', stable='abstain')
+        scores = {arm: {task: dict(question_sha256=task, sample_index=0, success=arm == 'stable')} for arm in choices}
+        records = {arm: {task: dict(result='not_reached', oracle='unscored')} for arm in choices}
+        effects = audit_script.identification_effects(dict(cases={task: dict(choices=choices)}), scores, records)
+        self.assertIsNone(effects['joint_vs_separation']['changed_task_success'])
+        self.assertEqual(effects['stable_vs_joint']['fixed_prefix'], {'wrong_to_abstain': 1})
+        self.assertEqual(effects['stable_vs_joint']['changed_realized'], {'not_reached:unscored_to_not_reached:unscored|0_to_1': 1})
     def test_match_outcomes_keep_unreached_calls_and_separate_withdrawals(self):
         first, second = '1'*64, '2'*64
         panel = dict(cases={first: dict(stratum='conflict', choices=dict(frequency='wrong', intersection='abstain')),

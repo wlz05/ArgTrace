@@ -212,7 +212,8 @@ class CodeStyleTests(unittest.TestCase):
         omega = SimpleNamespace(OmegaConf=SimpleNamespace(to_container=lambda *args, **kwargs: {}))
         scope = dict(tqdm=MagicMock(side_effect=AssertionError('Completed schedule must not collect')))
         fit = native_method('verl/trainer/ppo/trainer.py', 'RayPPOTrainer', 'fit', scope)
-        instance = SimpleNamespace(config=Options(trainer=Options(project_name='unit', experiment_name='resume', logger=[])),
+        instance = SimpleNamespace(config=Options(actor_rollout_ref=Options(env={}),
+            trainer=Options(project_name='unit', experiment_name='resume', logger=[])),
             _method_actor=lambda: None, val_reward_fn=None, total_training_steps=27)
         instance._load_checkpoint = lambda: setattr(instance, 'global_steps', 27)
         with patch.dict(sys.modules, {'omegaconf': omega, 'verl.utils.tracking': tracking}), patch('builtins.print'):
@@ -228,7 +229,8 @@ class CodeStyleTests(unittest.TestCase):
         omega = SimpleNamespace(OmegaConf=SimpleNamespace(to_container=lambda *args, **kwargs: {}))
         scope = dict(pprint=MagicMock(), tqdm=MagicMock(side_effect=AssertionError('Evaluation cannot train')))
         fit = native_method('verl/trainer/ppo/trainer.py', 'RayPPOTrainer', 'fit', scope)
-        instance = SimpleNamespace(config=Options(trainer=Options(project_name='unit', experiment_name='test',
+        instance = SimpleNamespace(config=Options(actor_rollout_ref=Options(env={}),
+            trainer=Options(project_name='unit', experiment_name='test',
             logger=[], val_only=True)), _method_actor=lambda: None, val_reward_fn=object(), total_training_steps=27,
             _validate=MagicMock(return_value={'acc': 1.}))
         instance._load_checkpoint = lambda: setattr(instance, 'global_steps', 27)

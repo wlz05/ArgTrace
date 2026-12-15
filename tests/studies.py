@@ -36,6 +36,15 @@ class StudyTests(unittest.TestCase):
                 'maximum_windows': max(1, schedule['total_teacher_evaluations'])}
         return dict(config=config, schedule=schedule, split_audit={'datasets': {'train': {'rows': questions}}})
 
+    def test_identification_trains_one_actor_per_seed_on_the_original_schedule(self):
+        values = study.matrix(self.config(), 'identification', [42])
+        self.assertEqual(list(values), ['identification/seed42'])
+        value = values['identification/seed42']
+        frozen = self.prepared_fixture(value)
+        study.prepared(value, frozen, ROOT)
+        self.assertEqual(value['contextual']['variant'], 'identification')
+        self.assertEqual(value['budget'], study.matrix(self.config(), 'witnesses', [42])['witnesses/seed42']['budget'])
+
     def test_prepared_resolves_actual_schedule_for_every_main_condition(self):
         for epochs in (1, 2):
             config = self.config()

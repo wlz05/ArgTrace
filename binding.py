@@ -632,7 +632,7 @@ def choice_input(case, receipt):
     if labels[latest] != receipt['recency'] and data['candidates'][0]['source']['call_id'] != data['candidates'][1]['source']['call_id']:
         raise ValueError('Recorded source recency disagrees with the frozen invocation order')
     return data, labels, votes
-def witness_families(calibration, scores, tools, *, ordered_pool=None, match_pool=None):
+def witness_families(calibration, scores, tools, *, ordered_pool=None, match_pool=None, identification=False):
     'Extract the same literal witnesses used by the live memory writer.'
     families = defaultdict(lambda: defaultdict(set))
     for task, episode in calibration['episodes'].items():
@@ -643,7 +643,7 @@ def witness_families(calibration, scores, tools, *, ordered_pool=None, match_poo
         orders = {} if ordered_pool is not None else None
         matches = None if match_pool is None else (match_pool, task)
         _, observations = evidence.operand_observations(trace['calls'], tools, frontiers=frontiers,
-            orders=orders, matches=matches)
+            orders=orders, matches=matches, identification=identification)
         if ordered_pool is not None:
             evidence.record_witnesses(ordered_pool, observations, task, orders)
             continue
@@ -679,6 +679,8 @@ def witness_verdict(memory, tools, data, labels, *, full_prefix=False, audit=Non
 def match_panel(banks, tools, test, cases):
     # Score only after selecting from every live result in the prefix.
     decisions, strata = {}, defaultdict(list)
+    identification = set(banks) == set(evidence.IDENTIFICATION_ARMS)
+    audit_arm = 'stable' if identification else 'intersection'
     for task, case in sorted(cases.items()):
         receipt = test['episodes'][task]['source_substitution']
         if receipt['status'] != 'sensitive':
@@ -686,16 +688,27 @@ def match_panel(banks, tools, test, cases):
         data, labels, _ = choice_input(case, receipt)
         audit = []
         choices = {arm: witness_verdict(bank, tools, data, labels, full_prefix=True,
-            audit=audit if arm == 'intersection' else None) for arm, bank in banks.items()}
+            audit=audit if arm == audit_arm else None) for arm, bank in banks.items()}
         reason = audit[0] if len(audit) == 1 else 'multiple_groups' if audit else 'no_active_group'
         decisions[task] = dict(stratum=reason, choices=choices)
         strata[reason].append(task)
     def summary(tasks):
         counts = {arm: Counter(decisions[task]['choices'][arm] for task in tasks) for arm in banks}
-        return dict(questions=len(tasks), decisions=counts)
+        result = dict(questions=len(tasks), decisions=counts)
+        if identification:
+            result['coverage'] = {}
+            for arm, count in counts.items():
+                chosen = len(tasks)-count['abstain']
+                result['coverage'][arm] = dict(chosen=chosen, rate=chosen/len(tasks) if tasks else None,
+                    correct_per_choice=count['correct']/chosen if chosen else None,
+                    decoy_per_choice=count['wrong']/chosen if chosen else None)
+        return result
     paired = {end: paired_summary({arm: [dict(question_sha256=task, sample_index=0,
         success=row['choices'][arm] == end) for task, row in decisions.items()] for arm in banks})
         for end in ('correct', 'wrong')} if decisions else {}
+    if identification:
+        return dict(reviewed=len(cases), sensitive=summary(decisions), paired=paired,
+            by_evidence={key: summary(tasks) for key, tasks in sorted(strata.items())}, cases=decisions)
     strata.setdefault('complementary', [])
     transitions = Counter()
     for task in strata.get('conflict', ()):
@@ -785,7 +798,11 @@ def order_panel(pool, banks, tools, test, cases, *, support_grid=False):
         report['agreement_pooling'] = dict(changed=summarize(changed, ('conditional', 'pooled')),
             added_choices=sum(row['conditional'] == 'abstain' for row in changed.values()))
     return report
-def witness_comparison(calibration_folder, test_folder, judge, checkpoint, *, ordered=False):
+def witness_comparisons(decisions, arms):
+    return {end: paired_summary({arm: [dict(question_sha256=task, sample_index=0,
+        success=row['decisions'][arm] == end) for task, row in decisions.items()] for arm in arms})
+        for end in ('correct', 'wrong')} if decisions else {}
+def witness_comparison(calibration_folder, test_folder, judge, checkpoint, *, ordered=False, identification=False):
     from control.runtime import verify_checkpoint
     calibration = operand_attempt(calibration_folder, 'withheld')
     test, cases = source_attempt(test_folder)
@@ -801,6 +818,17 @@ def witness_comparison(calibration_folder, test_folder, judge, checkpoint, *, or
     state = read_object(checkpoint/'method_runtime/runtime.json')
     tools = state['registry']['semantic']
     scores = operand_scores(judge, {'withheld': calibration})['withheld']
+    if identification:
+        pool = {}
+        witness_families(calibration, scores, tools, match_pool=pool, identification=True)
+        banks, support = evidence.fit_identification_banks(evidence.new_operands(contrast=True), pool,
+            state['contextual']['options']['limit'])
+        return dict(format='evocond_identification_transfer_v1', calibration=a, test=b, support=support,
+            calibration_questions=len(scores), calibration_successes=sum(row['success'] for row in scores.values()),
+            calibration_outcomes_sha256=calibration['complete']['outcomes_sha256'],
+            calibration_judge_sha256=file_digest(judge/'judge_protocol.json'),
+            test_outcomes_sha256=test['complete']['outcomes_sha256'], pool_sha256=canonical_hash(pool),
+            full_prefix=match_panel(banks, tools, test, cases))
     if ordered:
         pool, matches = {}, {}
         witness_families(calibration, scores, tools, ordered_pool=pool, match_pool=matches)
@@ -819,6 +847,7 @@ def witness_comparison(calibration_folder, test_folder, judge, checkpoint, *, or
     coverage = Counter(scheduled=len(cases), test_questions=len(test['episodes']), calibration_questions=len(scores),
         calibration_successes=sum(row['success'] is True for row in scores.values()), calibration_families=len(families))
     decisions, scoped = {}, {name: Counter(correct=0, wrong=0, abstain=0) for name in ('alias', 'separated', 'recency')}
+    direct, balanced = {}, {}
     for task, case in sorted(cases.items()):
         receipt = test['episodes'][task]['source_substitution']
         if receipt['status'] != 'sensitive':
@@ -832,7 +861,12 @@ def witness_comparison(calibration_folder, test_folder, judge, checkpoint, *, or
             coverage['outside_fixed_source_pair'] += 1
             continue
         family = (target, path, slot, *sorted((left['version'], right['version'])))
-        selection = witness_banks(family, families.get(family, {}))
+        history = families.get(family, {})
+        pair = evidence.two_separations(family, history)
+        if pair is not None:
+            memory, sample = pair
+            direct[task] = dict(sample, choice=witness_verdict(memory, tools, data, labels))
+        selection = witness_banks(family, history)
         if selection is None:
             coverage['insufficient_witnesses'] += 1
             continue
@@ -846,14 +880,17 @@ def witness_comparison(calibration_folder, test_folder, judge, checkpoint, *, or
         coverage['matched'] += 1
         coverage['competing_directions'] += witnesses['competing_directions']
         decisions[task] = dict(family_sha256=canonical_hash(family), witnesses=witnesses, decisions=verdicts)
-    comparisons = {end: paired_summary({arm: [dict(question_sha256=task, sample_index=0,
-        success=row['decisions'][arm] == end) for task, row in decisions.items()] for arm in scoped})
-        for end in ('correct', 'wrong')} if decisions else {}
+        if task in direct:
+            balanced[task] = dict(decisions=dict(verdicts, two_separations=direct[task]['choice']))
+    control = dict(eligible=len(direct), matched=len(balanced), cases=direct,
+        decisions=Counter(row['choice'] for row in direct.values()),
+        matched_comparisons=witness_comparisons(balanced, ('alias', 'separated', 'two_separations')))
     return dict(format='evocond_operand_witness_comparison_v1', calibration=a, test=b,
         validation_outcomes_sha256=calibration['complete']['outcomes_sha256'],
         validation_judge_sha256=file_digest(judge/'judge_protocol.json'), test_outcomes_sha256=test['complete']['outcomes_sha256'],
         witnesses_per_bank=2, matched_families=len({row['family_sha256'] for row in decisions.values()}),
-        coverage=dict(coverage), decisions=scoped, comparisons=comparisons, cases=decisions)
+        coverage=dict(coverage), decisions=scoped, comparisons=witness_comparisons(decisions, scoped),
+        two_separations=control, cases=decisions)
 def matched_usage(attempts, subjects):
     metrics = {}
     for metric in ('elapsed_seconds', 'actor_input_tokens', 'actor_output_tokens', 'retrieval_seconds', 'tool_seconds'):
@@ -887,6 +924,22 @@ def match_outcomes(panel, scores, records):
         paired = paired_summary({arm: [rows[task] for task in tasks] for arm, rows in scores.items()}) if tasks else None
         result[group] = dict(questions=len(tasks), comparison=left, task_success=paired, realized_transitions=changes)
     return result
+def identification_effects(panel, scores, records):
+    'Define each changed subset on the common prefix before reading task outcomes.'
+    effects = {}
+    arms = evidence.IDENTIFICATION_ARMS
+    for left, right in zip(arms, arms[1:]):
+        changed, transitions = [], Counter()
+        for task, row in panel['cases'].items():
+            a, b = row['choices'][left], row['choices'][right]
+            transitions[a+'_to_'+b] += 1
+            if a != b:
+                changed.append(task)
+        paired = {arm: [scores[arm][task] for task in changed] for arm in (left, right)}
+        effects[right+'_vs_'+left] = dict(fixed_prefix=transitions, changed_questions=len(changed),
+            changed_task_success=paired_summary(paired) if changed else None,
+            changed_realized=realized_transitions(records, scores, changed, left, right))
+    return effects
 def witness_deployment_report(folders, replay_folder, judge, checkpoint):
     from control.runtime import verify_checkpoint
     attempts = {arm: operand_attempt(folder, 'deployed') for arm, folder in folders.items()}
@@ -904,8 +957,11 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
     state = read_object(checkpoint/'method_runtime/runtime.json')
     trained, registry = state['contextual'], state['registry']
     pool, memory, tools = trained['witness_pool'], registry['operands'], registry['semantic']
-    evidence.validate_witness_pool(pool)
-    if (trained['options']['variant'] != 'witnesses' or memory['proposals']
+    identification = set(folders) == set(evidence.IDENTIFICATION_ARMS)
+    variant = 'identification' if identification else 'witnesses'
+    if not identification:
+        evidence.validate_witness_pool(pool)
+    if (trained['options']['variant'] != variant or memory['proposals']
             or canonical_hash(pool) != shared['witness_pool_sha256']
             or trained['options']['horizon_steps']-1 != shared['witness_tool_budget']):
         raise ValueError('The test controls must identify the published matched training study')
@@ -913,12 +969,16 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
     ordered = set(evidence.ROLE_ARMS) <= folders.keys()
     matched = set(folders) == set(MATCH_COMPARISON)
     arms = MATCH_COMPARISON if matched else evidence.WITNESS_ARMS
+    if identification:
+        arms = evidence.IDENTIFICATION_ARMS
     if ordered:
         arms = tuple(arm for arm in evidence.ORDER_ARMS if arm in folders)
     if set(folders) != set(arms) or pooled and not conditional:
         raise ValueError('Compare matched witness or order policies')
     limit = trained['options']['limit']
-    if matched:
+    if identification:
+        banks, support = evidence.fit_identification_banks(memory, pool, limit)
+    elif matched:
         banks, support = evidence.fit_match_banks(memory, trained.get('match_pool'), limit)
         controls, pair_support = evidence.fit_role_banks(memory, pool, limit, arms=('conditional',))
         banks['conditional'] = controls['conditional']
@@ -939,7 +999,7 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
         for task, episode in attempt['episodes'].items():
             receipt = episode.get('witness_deployment')
             fields = {'bank_sha256', 'support', 'training', 'calls'} | ({'result', 'oracle'} if task in cases else set())
-            if (not isinstance(receipt, dict) or set(receipt) != fields or episode['variant'] != 'witnesses'
+            if (not isinstance(receipt, dict) or set(receipt) != fields or episode['variant'] != variant
                     or receipt['bank_sha256'] != bank_hashes[arm] or receipt['support'] != expected_support
                     or receipt['training'] != trained['witness_totals'] or type(receipt['calls']) is not int
                     or not 0 <= receipt['calls'] <= shared['witness_tool_budget']):
@@ -953,8 +1013,8 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
             matched_hints=sum(row['operand_usage']['matched_hints'] for row in attempt['episodes'].values()))
     scores = operand_scores(judge, attempts)
     sensitive = {}
-    if ordered or matched:
-        panel = match_panel(banks, tools, replay, cases) if matched else order_panel(pool, banks, tools, replay, cases)
+    if ordered or matched or identification:
+        panel = order_panel(pool, banks, tools, replay, cases) if ordered else match_panel(banks, tools, replay, cases)
         sensitive = {task: row['choices'] for task, row in panel['cases'].items()}
     else:
         for task, case in sorted(cases.items()):
@@ -962,7 +1022,7 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
             if receipt['status'] == 'sensitive':
                 data, labels, _ = choice_input(case, receipt)
                 sensitive[task] = {arm: witness_verdict(bank, tools, data, labels) for arm, bank in banks.items()}
-    study = 'match' if matched else 'order' if ordered else 'witness'
+    study = 'identification' if identification else 'match' if matched else 'order' if ordered else 'witness'
     result = dict(format=f'evocond_{study}_deployment_v1', controls=shared, bank_hashes=bank_hashes,
         training=trained['witness_totals'], support=support, questions=len(subjects), reviewed=len(cases),
         replay_sensitive=len(sensitive), usage=usage, matched_usage=matched_usage(attempts, subjects),
@@ -985,6 +1045,9 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
     if ordered and conditional:
         result['realized_conditional_transitions'] = realized_transitions(records, scores, cases, 'consensus', 'conditional')
     contrasts = [(arm, 'intersection') for arm in arms if arm != 'intersection'] if matched else []
+    if identification:
+        result.update(full_prefix=panel, effects=identification_effects(panel, scores, records))
+        contrasts = list(zip(arms, arms[1:]))
     if localized:
         contrasts.append(('consensus', 'localized'))
         if conditional:
@@ -996,6 +1059,8 @@ def witness_deployment_report(folders, replay_folder, judge, checkpoint):
             for left, right in contrasts}
     if sensitive:
         result['sensitive_task_success'] = paired_summary({arm: [rows[task] for task in sensitive] for arm, rows in scores.items()})
+        if identification:
+            return result
         result['fixed_prefix_comparisons'] = {end: paired_summary({arm: [dict(question_sha256=task,
             sample_index=0, success=row[arm] == end) for task, row in sensitive.items()] for arm in records})
             for end in ('correct', 'wrong')}
@@ -1078,6 +1143,8 @@ def toolgraph_outputs(model_path, panels, edges, *, tensor_parallel, context, ma
 def paired_choices(folder, checkpoint, graph, output, *, run, tensor_parallel, context, margin):
     from control.runtime import verify_checkpoint
     attempt, cases = source_attempt(folder)
+    if any(episode['variant'] == 'identification' for episode in attempt['episodes'].values()):
+        raise ValueError('Use identifypilot or identifyfinal for the shared identification checkpoint')
     protocol = attempt['protocol']
     if not protocol.get('source_choices') or file_digest(checkpoint/'checkpoint.json') != protocol['checkpoint_sha256']:
         raise ValueError('Use a completed source choice attempt and its exact paired actor checkpoint')
@@ -1141,7 +1208,8 @@ def score_checkpoint(checkpoint, output, panels, edges, scorer):
             context=scorer['context'], margin=scorer['score_margin']))
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    pilots, deployments = ('witnesses', 'orderpilot'), ('witnessfinal', 'orderfinal', 'matchfinal')
+    pilots = ('witnesses', 'orderpilot', 'identifypilot')
+    deployments = ('witnessfinal', 'orderfinal', 'matchfinal', 'identifyfinal')
     parser.add_argument('kind', choices=('events', 'paired', 'operands', 'sources', 'mine', 'seal', 'choices', 'lookup', *pilots, *deployments))
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--against', type=Path)
@@ -1150,6 +1218,8 @@ def main(argv=None):
     parser.add_argument('--localized', type=Path)
     parser.add_argument('--conditional', type=Path)
     parser.add_argument('--singleton', type=Path)
+    parser.add_argument('--joint', type=Path)
+    parser.add_argument('--stable', type=Path)
     parser.add_argument('--pooled', type=Path)
     parser.add_argument('--deployed', type=Path)
     parser.add_argument('--guided', type=Path)
@@ -1193,6 +1263,12 @@ def main(argv=None):
         parser.error('Use --singleton for matchfinal and optional order arms for orderfinal')
     if args.pooled is not None and args.conditional is None:
         parser.error('--pooled requires the matched --conditional comparison arm')
+    if args.kind == 'identifyfinal':
+        if args.joint is None or args.stable is None:
+            parser.error('identifyfinal requires --input gated --against separation --joint and --stable')
+        extra_arms.update(joint=args.joint, stable=args.stable)
+    elif args.joint is not None or args.stable is not None:
+        parser.error('Use --joint and --stable only for identifyfinal')
     if (args.guided is not None) != (args.kind == 'lookup'):
         parser.error('Pass --guided only with a lookup comparison')
     if any(path is not None for path in (args.reminder, args.route)) and args.kind != 'lookup':
@@ -1208,12 +1284,13 @@ def main(argv=None):
     elif args.kind in pilots:
         if args.checkpoint is None or args.judge is None or args.confirmed is not None or args.deployed is not None:
             parser.error('Witnesses require a checkpoint and the validation judge directory')
-        report = witness_comparison(args.input, args.against, args.judge, args.checkpoint, ordered=args.kind == 'orderpilot')
+        report = witness_comparison(args.input, args.against, args.judge, args.checkpoint,
+            ordered=args.kind == 'orderpilot', identification=args.kind == 'identifypilot')
     elif args.kind in deployments:
         if args.checkpoint is None or args.judge is None or args.confirmed is not None or args.deployed is not None:
             parser.error('Final witness evaluation requires the paired checkpoint and test judge directory')
         arms = {'orderfinal': evidence.ROLE_ARMS, 'matchfinal': MATCH_COMPARISON[:2],
-            'witnessfinal': evidence.WITNESS_ARMS}[args.kind]
+            'identifyfinal': evidence.IDENTIFICATION_ARMS[:2], 'witnessfinal': evidence.WITNESS_ARMS}[args.kind]
         folders = dict(zip(arms, (args.input, args.against), strict=True))
         folders.update(extra_arms)
         report = witness_deployment_report(folders, args.source_replay, args.judge, args.checkpoint)

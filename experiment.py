@@ -23,7 +23,8 @@ from control.runtime import validate_config as validate_runtime
 from control.runtime import execution_context_fingerprint
 from control.runtime import verify_checkpoint
 from control.runtime import FORMAT as RUNTIME_FORMAT
-from control.evidence import OPERAND_PROBE_FORMAT, OPERAND_PROBE_MODES, SOURCE_LOOKUP_MODES, WITNESS_POLICIES, operand_probe, source_cases
+from control.evidence import (IDENTIFICATION_ARMS, OPERAND_PROBE_FORMAT, OPERAND_PROBE_MODES,
+    SOURCE_LOOKUP_MODES, WITNESS_POLICIES, operand_probe, source_cases)
 from splits import audit, file_digest, rows
 from convert import prepared, validate_official_row, question_hash
 from control.contracts import publish, relative, strict_json
@@ -421,7 +422,7 @@ def operand_protocol(frozen, current, split, mode, resume, environment_hash, sou
     from control.stage import BINDING_MODES
     config = frozen['config']
     if (config.get('contextual') or {}).get('variant') not in BINDING_MODES:
-        raise ValueError('Operand probes require an explicit, recurrence or dataflow checkpoint')
+        raise ValueError('Operand probes require an operand memory checkpoint')
     protocol = dict(format=OPERAND_PROBE_FORMAT, mode=mode, split=split,
         checkpoint_sha256=file_digest(Path(resume)/'checkpoint.json'),
         dataset_sha256=file_digest(Path(config['datasets'][split])),
@@ -618,7 +619,8 @@ def main():
     parser.add_argument('--source-probe', help='Annotated source pairs for source replay or lookup evaluation')
     parser.add_argument('--source-choices', action='store_true', help='Capture a matched three-arm source decision panel')
     parser.add_argument('--source-lookup', choices=SOURCE_LOOKUP_MODES, help='Evaluate the optional evidence lookup with matched budgets')
-    parser.add_argument('--witness-arm', choices=WITNESS_POLICIES, help='Deploy one matched evidence bank on the locked test split')
+    parser.add_argument('--witness-arm', choices=WITNESS_POLICIES+IDENTIFICATION_ARMS,
+        help='Deploy one matched evidence bank on the locked test split')
     parser.add_argument('--collect-source-traces', action='store_true',
         help='Record structured call evidence from a hints-withheld evaluation')
     parser.add_argument("--run", action="store_true")
@@ -689,7 +691,8 @@ def main():
             from control.evidence import CONTRAST_BINDINGS, MATCH_ARMS, validate_match_pool, validate_witness_pool
             state = read(Path(resume)/'method_runtime/runtime.json')
             bank = state['registry']
-            allowed = ('dataflow',) if args.source_lookup else ('witnesses',) if args.witness_arm else ('dataflow', 'witnesses')
+            study = 'identification' if args.witness_arm in IDENTIFICATION_ARMS else 'witnesses'
+            allowed = ('dataflow',) if args.source_lookup else (study,) if args.witness_arm else ('dataflow', 'witnesses', 'identification')
             if (variant not in allowed
                     or bank.get('operands', {}).get('format') != CONTRAST_BINDINGS
                     or prepared_from is None or any('decision' not in case for case in source_manifest['cases'].values())):
@@ -706,7 +709,10 @@ def main():
                         or origin['witness_totals']['rollouts'] != expected_rollouts):
                     raise ValueError('Use the final scheduled actor and training evidence checkpoint in both arms')
                 witness_pool = origin['witness_pool']
-                validate_witness_pool(witness_pool)
+                if study == 'identification':
+                    validate_match_pool(witness_pool, identification=True)
+                else:
+                    validate_witness_pool(witness_pool)
                 if args.witness_arm in MATCH_ARMS:
                     if 'match_pool' not in origin:
                         raise ValueError('Use orderpilot with complete traces or train a new witnesses checkpoint')

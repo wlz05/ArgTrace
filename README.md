@@ -1,16 +1,80 @@
 # EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
 
-**EvoCond** learns which accumulated tool relations benefit the current actor. Compatible tools share capability identities; their relation events retain the conditions under which they were observed. Each task reconstructs a combination proposal, and randomized tool-list presentation estimates its terminal benefit relative to the same actor's semantic execution. Actor updates preserve the evidence and start a new adoption evaluation.
+**EvoCond** learns which earlier tool result can supply a later argument. A thousand successful calls can leave two sources indistinguishable. Two ambiguous calls can resolve the choice if they rule out different alternatives.
 
-We study **structural memory fatigue**: relation evidence keeps growing while its incremental execution benefit declines. Semantic and memory-guided execution can both improve, yet their relative advantage can reverse. A correct relation can remain reusable while its previous adoption preference becomes wrong for the improved actor. EvoCond preserves the evidence and re-estimates its influence on the current execution basis.
+The [identification study](#identifying-a-source-across-questions) holds the tool list in semantic order. It changes which argument references the actor sees. The original ordering study measures **structural memory fatigue**, the decline in the incremental benefit of tool ordering as the actor improves. Each study has its own checkpoints and evaluation protocol.
 
 The original ordering experiments achieve state-of-the-art pass@1 performance in mathematical and multi-hop reasoning. The training configuration specifies **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch**, with random seeds **42, 52, 3047, and 3407**.
 
+## Identifying a source across questions
+
+One argument matches sources A and B. Another matches A and C. Only A explains both under a fixed copy rule. Yet deleting either question brings a rival back. The distinction between **unique** and **stable** matters whenever a single training question determines a future reference.
+
+Fix the consumer version, required argument, output path, scalar type and ordered set of compatible producer versions visible at the decision. For each base question $q$, let $S_q$ contain the sources consistent with every eligible literal copy on its successful rollouts. Each rival $v$ has an exclusion count
+
+$$
+d(v) = \min\left(2,\; \left|\{q : v \notin S_q\}\right|\right).
+$$
+
+The stable rule identifies $u$ exactly when $d(u)=0$ and every rival has $d(v)=2$. Removing one question leaves at least one exclusion for every rival. Conversely, a rival excluded by only one question returns when that question is removed. [The implementation](control/evidence.py) keeps at most two distinct exclusion hashes per producer. Its storage per group grows linearly with the number of producers, independent of the number of rollouts.
+
+An all-equal match excludes nobody. A literal that matches no source rules out the whole group. Repeated producers at the same path and direct input echoes make a group ineligible. Explicit references take priority. At inference the ordered producer group must recur and the surviving source must have a distinct live value. The actor can decline the hint. The rule identifies a consistent copy within that group. Independent source substitutions test whether the choice matters for the task.
+
+| Readout | Evidence required for a provisional reference |
+| --- | --- |
+| `gated` | Individually unique matches agree, and an all-equal match occurs on a different question from a unique match |
+| `separation` | Individually unique matches agree, with no all-equal prerequisite |
+| `joint` | Exactly one source survives all observations, including partial matches |
+| `stable` | The same unique source survives deletion of any one base question |
+
+All four readouts share one actor, successful training traces, explicit links, retained groups and call budget. The pool retains up to 2,048 groups by hash. Within each consumer's rule budget, groups that can guide at least one readout take precedence, with ties broken by group hash. The actor can write explicit references during training. Learned hints stay hidden throughout training so the memory never trains on its own suggestions. Validation and ordinary evaluation use `stable` after publication. [The stage controller](control/stage.py) publishes all four banks together. The original `dataflow` and `witnesses` suites retain their own rules.
+
+### Replay an existing checkpoint
+
+Use the [source replay procedure](#fixed-checkpoint-dataflow-evaluation) with hints withheld. Collect complete validation traces with `--collect-source-traces` and score them as `withheld`. On the disjoint test split, seal independently reviewed cases and record substitution decisions with `--source-choices`. Both attempts must share a checkpoint, code and environment. A saved pair graph alone cannot recover the alternatives visible at each decision.
+
+```bash
+python -B binding.py identifypilot --input "$validation_trace_attempt" \
+  --against "$test_source_attempt" --judge "$validation_judge" --checkpoint "$checkpoint" \
+  --output outputs/identification-pilot.json --run
+```
+
+This diagnostic fits the four rules to successful validation traces and scores the same test prefixes without loading model weights. It lets every visible compatible source compete before looking up the reviewed pair. The report separates correct choices, decoys, other sources and abstentions. It measures source selection only.
+
+### Measure end-to-end task success
+
+After [installation](#installation) and [data preparation](#data-preparation), train once per seed. For seed 42 the run root is `runs/reproduction/identification/identification/seed42`.
+
+```bash
+for stage in configs prepare train; do
+  python -B run.py "$stage" --suite identification --seeds 42 --run || exit 1
+done
+```
+
+Use the final scheduled checkpoint. Withhold hints, seal the test cases and complete the substitution replay for this checkpoint. Set `cases` to that manifest and `test_source_attempt` to the completed replay directory. Deploy each readout on the full split.
+
+```bash
+run_root=runs/reproduction/identification/identification/seed42
+for arm in gated separation joint stable; do
+  python -B experiment.py evaluate --root "$run_root" --arm teacher --resume "$checkpoint" \
+    --split test --allow-test --operand-probe deployed --source-probe "$cases" \
+    --witness-arm "$arm" --run || exit 1
+done
+```
+
+Score the four answer exports in one [judge](judge.py) run under their readout names. Pass the four completed attempt directories and the judge output to [binding.py](binding.py).
+
+```bash
+python -B binding.py identifyfinal --input "$gated_attempt" --against "$separation_attempt" \
+  --joint "$joint_attempt" --stable "$stable_attempt" --source-replay "$test_source_attempt" \
+  --judge "$test_judge" --checkpoint "$checkpoint" --output outputs/identification-final.json --run
+```
+
+Read `task_success` on the full split first. The `effects` section tracks changes in source decisions, actual argument use and paired task outcomes. The `complementary_stable` and `complementary_fragile` groups isolate unique sources recovered entirely from ambiguous observations. The `unmatched` group isolates violations of the copy rule. Compare coverage alongside wrong choices to distinguish corrections from withdrawals.
+
 ## Dataflow Memory
 
-A trace can rule out a source even when it cannot identify one. Suppose three lookups A, B and C return IDs at the same path. On one question the consumed ID matches A and B. On another it matches A and C. Only A explains both calls under a stable copy rule. The `intersection` experiment keeps each match set intact. The agent receives the resulting reference as a suggestion and can ignore it.
-
-A successful run can establish where a tool argument came from. Its chronological order also includes incidental actions. If a lookup produces an ID, an unrelated check runs, and a final tool consumes the ID, the reusable relation connects the lookup result directly to the final tool's argument. The same relation survives moving the unrelated check.
+The `dataflow` suite learns pairwise relations between producer results and consumer arguments. An explicit reference records which result supplied an argument, even when unrelated calls intervene.
 
 Two tools can return the same varying value because they share an input. A sequence of successful literal matches can leave both sources plausible. EvoCond records an alias when two compatible results at the same output path match the same argument. It records separation when both producers are present and only one result matches. An alias and a separation from different successful base questions qualify the winning source for a provisional hint against that specific rival. Both producers must precede the consumer decision. Direct input echoes supply neither witness.
 
@@ -186,6 +250,8 @@ python -B binding.py witnessfinal --input "$alias_attempt" --against "$separated
 ```
 
 Score the two deployed answer exports as `alias` and `separated` in one test judge manifest. The two arms share the trained checkpoint, semantic tool list, and per-episode tool and generation limits. The report verifies the saved banks and scheduled questions, compares source choices on identical replay prefixes, and reports paired pass@1 on the complete split. It also gives joint choice and task transitions on the independently verified sensitive cases. The two deployed executions can take different paths after receiving their respective hints. Run the same procedure separately for each declared seed. [run.py](run.py) · [experiment.py](experiment.py) · [binding.py](binding.py)
+
+The offline `binding.py witnesses` report also includes a two-question control, `two_separations`. It takes the first two unambiguous separating questions by validation hash, even for pairs with no equal-value history. Disagreement forces abstention. Its `matched_comparisons` evaluates two equal observations, one equal and one separating observation, and two separating observations on exactly the same eligible test questions. The mixed and separation-only conditions share their first separating question. This pairwise replay complements the full-prefix deployments above.
 
 ### Does a source rule survive a change in call order?
 

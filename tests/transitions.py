@@ -3,6 +3,7 @@
 
 'CPU tests of explicit data dependencies; no tool execution or model calls.'
 from copy import deepcopy
+from itertools import product
 import unittest
 from control import evidence
 from control.isolation import ModelToolInputError, canonical_hash
@@ -237,8 +238,13 @@ class TransitionTests(unittest.TestCase):
         validate_operands(checkpoint, tools)
         self.assertEqual(checkpoint['proposals'], {})
         pending = operand_witnesses(checkpoint)
+        # One question cannot supply both witnesses. The second alias survives the restart.
+        same = {}
+        collect_contrasts(same, candidates(aliases, 2), base)
+        collect_contrasts(same, candidates(split, 2), base)
+        self.assertIsNotNone(same[key])
         collect_contrasts(pending, candidates(split, 2), base)
-        self.assertIsNotNone(pending[key])
+        self.assertIsNone(pending[key])
         collect_contrasts(pending, candidates(split, 2), later)
         checkpoint, _ = publish_operands(checkpoint, set(), pending, 4)
         validate_operands(checkpoint, tools)
@@ -319,6 +325,82 @@ class TransitionTests(unittest.TestCase):
         self.assertEqual(rules('pooled'), [[0, 0]])
         evidence.record_witnesses(pool, [(reversed_link, 'separated')], 'f'*64, {reversed_link: {right}})
         self.assertEqual(rules('pooled'), [[0, None]])
+    def test_compact_exclusions_equal_exhaustive_question_deletion(self):
+        versions = [v*64 for v in 'abc']
+        family = ['d'*64, '/value', 'x', 'int', versions]
+        key = canonical_hash(family)
+        for masks in product(range(8), repeat=4):
+            pool = {}
+            # Two rollouts of the same question disappear together.
+            for base, mask in zip('1123', masks, strict=True):
+                evidence.record_exclusions(pool, key, family, base*64, mask)
+            row = pool[key]
+            choices, _ = evidence.identify_sources(row)
+            a, b, c = masks[0] & masks[1], masks[2], masks[3]
+            joint = a & b & c
+            winner = versions[joint.bit_length()-1] if joint.bit_count() == 1 else None
+            robust = winner if a & b == a & c == b & c == joint else None
+            self.assertEqual((choices['joint'], choices['stable']), (winner, robust), masks)
+    def test_only_independent_aliases_affect_the_gated_control(self):
+        first, second, target = (v*64 for v in 'abc')
+        family = [target, '/value', 'x', 'int', [first, second]]
+        key, pool = canonical_hash(family), {}
+        def add(question, mask):
+            evidence.record_exclusions(pool, key, family, canonical_hash(question), mask)
+            evidence.validate_match_pool(pool, identification=True)
+            return evidence.identify_sources(pool[key])
+        choices, reason = add('one', 1)
+        self.assertEqual(choices, dict(gated=None, separation=first, joint=first, stable=None))
+        self.assertEqual(reason, 'fragile')
+        self.assertEqual(add('one', 3)[0], choices)
+        self.assertEqual(add('two', 3)[0], dict(choices, gated=first))
+        for i in range(128):
+            self.assertEqual(add(i, 1)[0]['stable'], first)
+        self.assertEqual(len(pool[key]['excluded'][1]), 2)
+        decisions, reason = add('unexplained', 0)
+        self.assertEqual((decisions['separation'], decisions['joint'], decisions['stable'], reason),
+            (first, None, None, 'conflict'))
+        self.assertEqual(add('different', 2)[0], dict.fromkeys(evidence.IDENTIFICATION_ARMS))
+        pool[key]['excluded'][0] = ['a'*64]*2
+        with self.assertRaises(ValueError):
+            evidence.fit_identification_banks(new_operands(contrast=True), pool, 8)
+    def test_unrelated_output_paths_cannot_use_up_the_shared_rule_budget(self):
+        target, left, right = [v*64 for v in 'abc']
+        families = [[target, path, 'x', 'int', [left, right]] for path in ('/name', '/value')]
+        empty, active = sorted(families, key=canonical_hash)
+        pool = {}
+        evidence.record_exclusions(pool, canonical_hash(empty), empty, '1'*64, 0)
+        for base in ('1', '2'):
+            evidence.record_exclusions(pool, canonical_hash(active), active, base*64, 1)
+        banks, report = evidence.fit_identification_banks(new_operands(contrast=True), pool, 1)
+        self.assertEqual(report['over_capacity'], 1)
+        self.assertEqual(report['eligible_groups']['stable'], 1)
+        for bank in banks.values():
+            rule, = bank['match_rules'][target]
+            self.assertEqual(rule[0], active[1])
+    def test_identification_is_independent_of_arrival_order_and_retracts_on_no_match(self):
+        versions = [v*64 for v in 'abc']
+        target = 'd'*64
+        tools = {target: dict(name='consume', code='def consume(x: int):\n    return x')}
+        def observe(pool, name, values, argument=7):
+            calls = [call_record(v[:1], v[:1], v, True, {}, dict(value=x)) for v, x in zip(versions, values)]
+            calls.append(call_record('end', 'consume', target, True, dict(x=argument), argument))
+            operand_observations(calls, tools, frontiers={3: 3}, matches=(pool, canonical_hash(name)), identification=True)
+        records = [(1, [7, 7, 8]), (2, [7, 8, 7]), (3, [7, 7, 9]), (4, [7, 9, 7])]
+        forward, reverse = {}, {}
+        for record in records:
+            observe(forward, *record)
+        for record in reversed(records):
+            observe(reverse, *record)
+        self.assertEqual(forward, reverse)
+        _, support = evidence.fit_identification_banks(new_operands(contrast=True), reverse, 8)
+        self.assertEqual(support['eligible_groups'], dict(gated=0, separation=0, joint=1, stable=1))
+        self.assertEqual(support['complementary'], dict(fragile=0, stable=1))
+        observe(forward, 5, [7, 8, 9], 16)
+        _, support = evidence.fit_identification_banks(new_operands(contrast=True), forward, 8)
+        self.assertEqual(support['by_evidence']['conflict'], 1)
+        self.assertEqual(support['unmatched_conflicts'], 1)
+        self.assertEqual(sum(support['eligible_groups'].values()), 0)
     def test_complementary_aliases_identify_a_live_source_across_questions(self):
         a, b, c, target = (char*64 for char in 'abcd')
         tools = {a: {}, b: {}, c: {}, target: dict(name='consume', code='def consume(x: int):\n    return x')}

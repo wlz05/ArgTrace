@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
 
-'Explicit, episode-local dataflow receipts, never value-equality guesswork.'
+'Separate explicit transfers from source hypotheses learned across questions.'
 from __future__ import annotations
 from copy import deepcopy
 import re
@@ -204,8 +204,9 @@ def _literal_links(target, schema, referenced, available):
         if len(sources) == 1 and None not in sources:
             source, path = next(iter(sources))
             yield (target['tool_version'], source, path, field), value_hash
-def operand_observations(ledger, tools, *, infer=False, frontiers=None, recurrence=None, orders=None, matches=None):
-    'Read explicit transfers and unique literal candidates from a successful episode.'
+def operand_observations(ledger, tools, *, infer=False, frontiers=None, recurrence=None, orders=None, matches=None,
+                         identification=False):
+    'Read explicit transfers and predecision matches from a successful episode.'
     known, contracts, links = {}, {}, set()
     available, candidates = {}, set()
     for index, target in enumerate(ledger):
@@ -237,7 +238,10 @@ def operand_observations(ledger, tools, *, infer=False, frontiers=None, recurren
                 outputs = _contrast_sources(ledger, tools if matches is None else None, frontier, positions)
                 if matches is not None:
                     # A new producer changes the visible group even outside the frozen catalog.
-                    record_matches(*matches, outputs, target, schema, referenced)
+                    record_matches(*matches, outputs, target, schema, referenced, identification=identification)
+                    if identification:
+                        known[target['call_id']] = target
+                        continue
                     outputs = {path: {v: items for v, items in sources.items() if v in tools}
                         for path, sources in outputs.items()}
                 for key, state in _contrasts(outputs, target, schema, referenced):
@@ -385,6 +389,7 @@ ROLE_ARMS = ('identity', 'consensus')
 ORDER_ARMS = (*ROLE_ARMS, 'localized', 'conditional', 'pooled')
 MATCH_ARMS = ('singleton', 'frequency', 'intersection')
 WITNESS_POLICIES = WITNESS_ARMS+ORDER_ARMS+MATCH_ARMS
+IDENTIFICATION_ARMS = ('gated', 'separation', 'joint', 'stable')
 ORDER_MINIMUM = 2
 ORDER_SUPPORT_GRID = (1, 2, 4, 8)
 WITNESS_FAMILY_LIMIT = 2048
@@ -409,7 +414,27 @@ def _group_values(sources, kind, contract):
             return {}
         group[version] = outputs[0][1]
     return group
-def record_matches(pool, base, outputs, target, schema, referenced):
+def record_exclusions(pool, key, family, base, mask):
+    'Remember two distinct refutations per producer, regardless of rollout count.'
+    size = len(family[-1])
+    full = (1 << size)-1
+    if key not in pool:
+        pool[key] = dict(family=family, excluded=[[] for _ in range(size)], direct=full,
+            unmatched=False, separators=[], aliases=[])
+    row = pool[key]
+    def include(ids):
+        return sorted({*ids, base})[:2]
+    if mask == full:
+        row['aliases'] = include(row['aliases'])
+        return
+    row['unmatched'] |= mask == 0
+    if mask.bit_count() == 1:
+        row['direct'] &= mask
+        row['separators'] = include(row['separators'])
+    for index, ids in enumerate(row['excluded']):
+        if not mask & (1 << index):
+            row['excluded'][index] = include(ids)
+def record_matches(pool, base, outputs, target, schema, referenced, *, identification=False):
     for field in schema['required']:
         value = target['arguments'].get(field)
         contract = schema['properties'][field]
@@ -424,11 +449,14 @@ def record_matches(pool, base, outputs, target, schema, referenced):
             # Each bit denotes a producer still consistent with this exact argument.
             mask = sum(1 << i for i, digest in enumerate(values.values()) if digest == actual)
             full = (1 << len(values))-1
-            if mask in (0, full):
+            if not identification and mask in (0, full):
                 continue
             family = [target['tool_version'], path, field, kind, list(values)]
             key = canonical_hash(family)
             if not _reserve(pool, key, WITNESS_FAMILY_LIMIT):
+                continue
+            if identification:
+                record_exclusions(pool, key, family, base, mask)
                 continue
             questions = pool.setdefault(key, dict(family=family, questions={}))['questions']
             if not _reserve(questions, base, WITNESS_QUESTION_LIMIT):
@@ -436,22 +464,46 @@ def record_matches(pool, base, outputs, target, schema, referenced):
             # Repeated rollouts narrow one question without adding support.
             remaining, direct = questions.get(base, (full, full))
             questions[base] = [remaining & mask, direct & mask if mask.bit_count() == 1 else direct]
-def validate_match_pool(pool):
+def validate_exclusions(row, size):
+    excluded, direct = row['excluded'], row['direct']
+    full = (1 << size)-1
+    if not isinstance(excluded, list) or len(excluded) != size:
+        raise ValueError('Expected one exclusion set per producer')
+    for ids in [*excluded, row['aliases'], row['separators']]:
+        if (not isinstance(ids, list) or len(ids) > 2
+                or any(not isinstance(q, str) or not VERSION.fullmatch(q) for q in ids)
+                or ids != sorted(set(ids))):
+            raise ValueError('Invalid independent question identities')
+    if (type(row['unmatched']) is not bool or row['unmatched'] and not all(excluded)
+            or type(direct) is not int or not 0 <= direct <= full or direct != full and direct.bit_count() > 1
+            or bool(row['separators']) != (direct != full) or not (any(excluded) or row['aliases'])
+            or any(not ids and not direct & (1 << i) for i, ids in enumerate(excluded))):
+        raise ValueError('Inconsistent source exclusions')
+    if direct.bit_count() == 1:
+        for i, ids in enumerate(excluded):
+            if not direct & (1 << i) and sorted(set(ids + row['separators']))[:2] != ids:
+                raise ValueError('A unique match must rule out each alternative')
+def validate_match_pool(pool, *, identification=False):
     if not isinstance(pool, dict) or len(pool) > WITNESS_FAMILY_LIMIT:
         raise ValueError('Invalid source match pool')
     for key, row in pool.items():
-        if (not isinstance(row, dict) or set(row) != {'family', 'questions'}
+        fields = {'family', 'excluded', 'direct', 'unmatched', 'separators', 'aliases'} if identification else {'family', 'questions'}
+        if (not isinstance(row, dict) or set(row) != fields
                 or not isinstance(row['family'], list) or len(row['family']) != 5):
             raise ValueError('Invalid source match record')
         target, path, field, kind, versions = row['family']
-        questions = row['questions']
         if (not isinstance(versions, list) or len(versions) < 2
                 or any(not isinstance(v, str) or not VERSION.fullmatch(v) for v in (target, *versions))
                 or len(versions) != len(set(versions)) or kind not in ('int', 'float', 'str')
                 or not isinstance(path, str) or len(path) > 1024 or path and not path.startswith('/')
                 or re.search(r'~(?![01])', path) or not isinstance(field, str) or not field.isidentifier()
-                or len(field) > 128 or canonical_hash(row['family']) != key
-                or not isinstance(questions, dict) or not 1 <= len(questions) <= WITNESS_QUESTION_LIMIT):
+                or len(field) > 128 or canonical_hash(row['family']) != key):
+            raise ValueError('Invalid ordered source group')
+        if identification:
+            validate_exclusions(row, len(versions))
+            continue
+        questions = row['questions']
+        if not isinstance(questions, dict) or not 1 <= len(questions) <= WITNESS_QUESTION_LIMIT:
             raise ValueError('Invalid ordered source group')
         full = (1 << len(versions))-1
         for base, masks in questions.items():
@@ -461,6 +513,57 @@ def validate_match_pool(pool):
                     or masks[1] != full and masks[1].bit_count() > 1
                     or len(versions) == 2 and masks[0] != masks[1]):
                 raise ValueError('Invalid per-question source intersection')
+def identify_sources(row):
+    'A unique survivor withstands any one deletion iff every rival lost twice.'
+    versions = row['family'][-1]
+    direct = row['direct']
+    single = versions[direct.bit_length()-1] if direct.bit_count() == 1 else None
+    independent_alias = any(a != b for a in row['aliases'] for b in row['separators'])
+    remaining = [v for v, ids in zip(versions, row['excluded'], strict=True) if not ids]
+    joint = remaining[0] if len(remaining) == 1 else None
+    stable = joint if all(len(ids) != 1 for ids in row['excluded']) else None
+    choices = dict(gated=single if independent_alias else None, separation=single, joint=joint, stable=stable)
+    reason = ('conflict' if not remaining else 'unresolved' if joint is None else
+        'fragile' if stable is None else 'stable')
+    return choices, reason
+def fit_identification_banks(memory, pool, limit):
+    'Use the same retained groups and explicit transfers for every policy.'
+    validate_match_pool(pool, identification=True)
+    if memory['format'] != CONTRAST_BINDINGS or memory['proposals'] or memory['pending']:
+        raise ValueError('Identification requires a shared explicit-only base')
+    banks = {arm: dict(memory, match_rules={}) for arm in IDENTIFICATION_ARMS}
+    counts = dict(conflict=0, unresolved=0, fragile=0, stable=0)
+    complementary = dict(fragile=0, stable=0)
+    offered = dict.fromkeys(IDENTIFICATION_ARMS, 0)
+    kept, skipped, aliases, unmatched = {}, 0, 0, 0
+    groups = []
+    for key, row in pool.items():
+        if not any(row['excluded']):
+            aliases += 1
+            continue
+        choices, reason = identify_sources(row)
+        # A group that cannot advise any arm must not evict a usable rule.
+        groups.append((not any(choices.values()), key, choices, reason))
+    for _, key, choices, reason in sorted(groups):
+        row = pool[key]
+        target, path, field, kind, versions = row['family']
+        if kept.get(target, 0) >= limit:
+            skipped += 1
+            continue
+        kept[target] = kept.get(target, 0)+1
+        counts[reason] += 1
+        if row['unmatched']:
+            unmatched += 1
+            reason = 'unmatched'
+        elif choices['joint'] and not choices['separation']:
+            complementary[reason] += 1
+            reason = 'complementary_'+reason
+        for arm, winner in choices.items():
+            rule = [path, field, kind, versions, winner, reason]
+            banks[arm]['match_rules'].setdefault(target, []).append(rule)
+            offered[arm] += int(winner is not None)
+    return banks, dict(retained_groups=len(pool), alias_only=aliases, over_capacity=skipped,
+        by_evidence=counts, unmatched_conflicts=unmatched, complementary=complementary, eligible_groups=offered)
 def fit_match_banks(memory, pool, limit):
     validate_match_pool(pool)
     banks = {arm: dict(memory, match_rules={}) for arm in MATCH_ARMS}
@@ -497,13 +600,16 @@ def fit_match_banks(memory, pool, limit):
             winner = versions[mask.bit_length()-1] if mask.bit_count() == 1 else None
             banks[arm]['match_rules'].setdefault(target, []).append([path, field, kind, versions, winner, reason])
     return banks, dict(retained_groups=len(pool), published_groups=sum(counts.values()), by_evidence=counts)
-def witness_selection(readings):
+def split_witnesses(readings):
     aliases, separated = [], []
     for task, values in sorted(readings.items()):
         if values == {None}:
             aliases.append(task)
         elif len(values) == 1 and None not in values:
             separated.append((task, next(iter(values))))
+    return aliases, separated
+def witness_selection(readings):
+    aliases, separated = split_witnesses(readings)
     if len(aliases) < 2 or not separated:
         return None
     replacement, winner = separated[0]
@@ -518,6 +624,18 @@ def witness_pair(family, winner, sample):
     separating = [(link, 'separated') for link in links if link[1] == winner]
     return {'alias': [(sample['common'], common), (sample['repeat'], common)],
         'separated': [(sample['common'], common), (sample['separating'], separating)]}
+def two_separations(family, readings):
+    'Take two distinct questions by hash before checking whether they agree.'
+    _, separated = split_witnesses(readings)
+    if len(separated) < 2:
+        return None
+    (first, source), (second, other) = separated[:2]
+    target, path, slot, left, right = family
+    memory = new_operands(contrast=True)
+    if source == other:
+        rival = right if source == left else left
+        memory['proposals'][target] = [[source, path, slot, rival]]
+    return memory, dict(questions=[first, second], agree=source == other)
 def record_witnesses(pool, candidates, base, orders=None):
     for (target, source, path, slot, rival), state in candidates:
         family = [target, path, slot, *sorted((source, rival))]
@@ -671,7 +789,7 @@ def operand_probe(value):
             raise ValueError('Source choice capture requires a sealed source substitution attempt')
         fields.add('source_choices')
     if isinstance(value, dict) and 'witness_arm' in value:
-        if (value['witness_arm'] not in WITNESS_POLICIES or 'source_cases_sha256' not in controls
+        if (value['witness_arm'] not in WITNESS_POLICIES+IDENTIFICATION_ARMS or 'source_cases_sha256' not in controls
                 or value.get('split') != 'test' or 'source_lookup' in value
                 or type(value.get('witness_tool_budget')) is not int or value['witness_tool_budget'] < 1):
             raise ValueError('Witness deployment requires sealed test cases and its common tool budget')
