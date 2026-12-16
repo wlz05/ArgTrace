@@ -933,7 +933,7 @@ An error while finalizing an episode, or an I/O failure while publishing a phase
 
 The original ordering condition retains its on-disk ID `evocond`. Use the literal condition IDs and versioned format strings shown in the commands and manifests to load existing runs. For ArgTrace, select `identification` with the `stable` rule.
 
-`configs/contextual.json` specifies the eight-GPU experiment. `run.py` holds dataset partitions fixed across configurations. Every condition starts from the same initial Qwen3-4B checkpoint with an empty generated-tool inventory and the same built-in Python and search tools. Source, weights, data, deployment receipt, initialization stage, and execution settings are frozen before training.
+`configs/contextual.json` specifies the eight-GPU experiment. Training uses random seeds and holds dataset partitions fixed across configurations. Every condition starts from the same initial Qwen3-4B checkpoint with an empty generated-tool inventory and the same built-in Python and search tools. Source, weights, data, deployment receipt, initialization stage, and execution settings are frozen before training.
 
 To start from a supervised fine-tuning checkpoint, set `initialization.stage` to `coldstart`, record the supplied checkpoint in `initialization.source`, and set `model` to that Qwen3-4B checkpoint in every condition. The starter configuration also supports a declared `pretrained` comparison. Model architecture and weight fingerprints identify the common starting actor.
 
