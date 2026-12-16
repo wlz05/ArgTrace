@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Verified, suffix-windowed QLoRA pilot over frozen three-arm rollouts.'
 from __future__ import annotations
@@ -86,7 +86,7 @@ def main() -> None:
     target = Path(args.output).resolve()
     project = Path(__file__).resolve().parent
     if target == project or not target.is_relative_to(project):
-        raise ValueError("Output must be a new directory inside EvoCond")
+        raise ValueError("Output must be a new directory inside ArgTrace")
     if target.exists():
         raise FileExistsError(f"Refusing to overwrite an adapter or partial run: {target}")
     print(json.dumps({"output": str(target), "arm": args.arm, "run": args.run,

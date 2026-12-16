@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Bounded sensitivity recipes keep budgets and sealed-test inputs unchanged.'
 from copy import deepcopy

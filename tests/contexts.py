@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Visible contexts preserve soft uncertainty and explicit hard conflicts.'
 import unittest

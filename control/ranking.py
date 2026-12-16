@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Contextual dual-view retrieval; one teacher action per candidate ranking.'
 from __future__ import annotations

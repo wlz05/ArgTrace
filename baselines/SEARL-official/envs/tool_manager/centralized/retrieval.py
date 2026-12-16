@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'GraphRAG retrieval with dependency hops, communities, global/local search and execution history; based on CentralizedQwenManager.'
 

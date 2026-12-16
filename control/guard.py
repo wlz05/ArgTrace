@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 from __future__ import annotations
 import ast
@@ -232,7 +232,7 @@ def precommit(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str
     selectors = [tool for tool in tools if canonical(toolname(tool)).startswith("selectfinal")]
     if not canonical(source).endswith("step2") or not selectors:
         return list(messages), list(tools), None
-    note = "EvoCond GL precommit audit. Re-read the global user requirements and compare every surviving candidate attribute by attribute using only observed tool evidence. Do not infer missing evidence. If no candidate satisfies every explicit constraint, make one reachable refinement or search call. Otherwise call the final selector with its exact argument schema. Make at most one tool call."
+    note = "ArgTrace GL precommit audit. Re-read the global user requirements and compare every surviving candidate attribute by attribute using only observed tool evidence. Do not infer missing evidence. If no candidate satisfies every explicit constraint, make one reachable refinement or search call. Otherwise call the final selector with its exact argument schema. Make at most one tool call."
     revised = [dict(message) for message in messages]
     revised.append({"role": "system", "content": note})
     event = {"scale": "gl", "pressure": 0, "action": "audit", "source": source, "visible": len(tools)}
@@ -259,7 +259,7 @@ def intervene(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str
         suffix = f" A type-feasible route for the updated request is {' -> '.join(plan)} at remaining tool cost {pathcost(plan, tools):g}; use it only if its outputs satisfy the new request." if plan else ""
         contrast = f" An alternative avoiding a repeat of {last} is {' -> '.join(alternative)} at remaining tool cost {pathcost(alternative, tools):g}." if alternative else ""
         continuity = f" The previous time input {stable_time} can be reused only because the update does not explicitly change the travel time; use the newest location and preference identifiers." if stable_time else ""
-        note = "EvoCond GG: an explicit goal or preference update was observed. Re-read the latest user requirements and discard stale preference-derived choices. Compare remaining tool cost, not just step count; avoid repeating expensive tools without need." + continuity + suffix + contrast + " Make at most one tool call."
+        note = "ArgTrace GG: an explicit goal or preference update was observed. Re-read the latest user requirements and discard stale preference-derived choices. Compare remaining tool cost, not just step count; avoid repeating expensive tools without need." + continuity + suffix + contrast + " Make at most one tool call."
         revised = [*map(dict, messages), {"role": "system", "content": note}]
         return revised, list(tools), {"scale": "gg", "pressure": 0, "action": "replan", "cause": "explicit_change", "path": plan, "cost": pathcost(plan, tools) if plan else None, "alternative": alternative, "alternative_cost": pathcost(alternative, tools) if alternative else None, "stable_time": stable_time, "visible": len(tools), "memory": memory_event if memory is not None else None}
     if issue < 1 or not last:
@@ -273,7 +273,7 @@ def intervene(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str
                 if path is not None:
                     plan = [*path, toolname(selector)]
                     price = pathcost(plan, tools)
-                    note = f"EvoCond prospective plan: the visible input/output types permit {' -> '.join(plan)} at estimated tool cost {price:g}. This is a type-feasible route, not proof of candidate validity. Prefer it only when it respects the user's constraints and observed evidence; otherwise adapt. Make at most one tool call."
+                    note = f"ArgTrace prospective plan: the visible input/output types permit {' -> '.join(plan)} at estimated tool cost {price:g}. This is a type-feasible route, not proof of candidate validity. Prefer it only when it respects the user's constraints and observed evidence; otherwise adapt. Make at most one tool call."
                     revised = [*map(dict, messages), {"role": "system", "content": note}]
                     return revised, list(tools), {"scale": "prior", "pressure": 0, "action": "plan", "path": plan, "cost": price, "current": sorted(state), "visible": len(tools), "memory": memory_event if memory is not None else None}
         return precommit(messages, tools) if auditing else (list(messages), list(tools), None)
@@ -291,17 +291,17 @@ def intervene(messages: Sequence[Mapping[str, Any]], tools: Sequence[Mapping[str
             target = listed(latest, REQUIRED)
             path = route(state, target, tools, last, 4) if target else None
             if path and path[0] in {toolname(tool) for tool in reachable}:
-                note = f"EvoCond GL: {last} lacks input types {', '.join(sorted(target - state))}. Visible type dependencies permit the upstream route {' -> '.join(path)} before retrying {last}. Use observed object IDs only; call one available upstream tool now."
+                note = f"ArgTrace GL: {last} lacks input types {', '.join(sorted(target - state))}. Visible type dependencies permit the upstream route {' -> '.join(path)} before retrying {last}. Use observed object IDs only; call one available upstream tool now."
                 revised = [*map(dict, messages), {"role": "system", "content": note}]
                 return revised, reachable, {"scale": "gl", "pressure": issue, "action": "bridge", "failed": last, "missing": sorted(target - state), "path": path, "current": sorted(state), "visible": len(reachable)}
         if issue <= 2 and any(token in content for token in ("cannot be parsed as json", "invalid id length", "invalid tool input", "invalid argument")):
             schema = next((sorted(requirements(tool)) for tool in tools if toolname(tool) == last), [])
-            note = f"EvoCond LL: {last} failed because of input formatting or an invalid identifier. The required argument types are {', '.join(schema)}. Reuse this tool only with identifiers actually observed in the conversation; otherwise choose another feasible tool. Make at most one tool call."
+            note = f"ArgTrace LL: {last} failed because of input formatting or an invalid identifier. The required argument types are {', '.join(schema)}. Reuse this tool only with identifiers actually observed in the conversation; otherwise choose another feasible tool. Make at most one tool call."
             revised = [*map(dict, messages), {"role": "system", "content": note}]
             return revised, list(tools), {"scale": "ll", "pressure": issue, "action": "repair", "failed": last, "required": schema, "visible": len(tools)}
         return list(messages), reachable, {"scale": "filter", "pressure": issue, "action": "filter", "failed": last, "cause": "no_verified_bridge", "current": sorted(state), "visible": len(reachable)}
     scale = "ll" if mode == "ll" or issue == 1 else "gl"
-    note = f"EvoCond {scale.upper()} intervention. Repair the failed action from observed inputs using a different reachable tool. Do not call {last}. Make at most one tool call."
+    note = f"ArgTrace {scale.upper()} intervention. Repair the failed action from observed inputs using a different reachable tool. Do not call {last}. Make at most one tool call."
     revised = [*map(dict, messages), {"role": "system", "content": note}]
     return revised, reachable, {"scale": scale, "pressure": issue, "action": "recover", "failed": last, "current": sorted(state), "visible": len(reachable)}
 

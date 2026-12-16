@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 "\nQuick smoke test to verify update_mcp_box functionality can write\nto the project's official_tool_list.py without needing the full runtime stack.\n\nThis test implements the core logic of CentralizedToolActor.update_mcp_box\nin a standalone function to avoid Ray actor complications.\n\nRun from repo root:\n    python scripts/update.py\n"
 

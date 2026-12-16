@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Freeze mechanism contrasts separately from end-to-end training comparisons.'
 from __future__ import annotations
@@ -73,7 +73,7 @@ def generate(config, output, run=False):
             control='Measure correct suggestion adoption and wrong suggestion rejection jointly'),
             dict(name='Judged Useless, Queried Anyway', version='2610.06191v1', review='2026-10-11',
             control='Record actual behavior; judgments alone do not establish action integration')],
-        method_contract=dict(name='EvoCond', object='conditional_relation_reuse_under_coevolution',
+        method_contract=dict(name='ArgTrace', object='conditional_relation_reuse_under_coevolution',
             unit='conditioned_proposal_on_shared_function_identity',
             estimand='actual_payload_net_utility_relative_to_semantic_under_current_bottom',
             principle='persist_relation_evidence_reconstruct_current_preferences',

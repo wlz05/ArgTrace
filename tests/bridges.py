@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-'Offline checks for the optional EVOLT -> EvoCond soft-signal boundary.'
+'Offline checks for the optional EVOLT -> ArgTrace soft-signal boundary.'
 from __future__ import annotations
 import unittest
 from control.bridge import EvoltBridge, _vector

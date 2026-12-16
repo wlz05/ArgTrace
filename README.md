@@ -1,8 +1,8 @@
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-**EvoCond** learns which earlier tool result can supply a later argument. A thousand successful calls can leave two sources indistinguishable. Two ambiguous calls can resolve the choice if they rule out different alternatives.
+**ArgTrace** identifies which earlier tool result can supply a later argument. Successful traces can remain ambiguous even when they recur. ArgTrace records which sources each question rules out. It suggests a source only when the same candidate survives alone after removing any one question and its value is distinguishable in the current execution.
 
-The [identification study](#identifying-a-source-across-questions) holds the tool list in semantic order. It changes which argument references the actor sees. The original ordering study measures **structural memory fatigue**, the decline in the incremental benefit of tool ordering as the actor improves. Each study has its own checkpoints and evaluation protocol.
+The [identification study](#identifying-a-source-across-questions) keeps tools in semantic order and varies the argument references shown to the agent. The `dataflow` suite tests an earlier pairwise rule. The separate ordering study tests how the benefit of rearranging tools changes as the agent improves. Its teacher and ordering policies are outside the ArgTrace identification pipeline.
 
 The training configuration uses **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch**.
 
@@ -253,18 +253,17 @@ This diagnostic fits the four rules to successful validation traces and scores t
 
 ### Measure end-to-end task success
 
-After [installation](#installation) and [data preparation](#data-preparation), train once per seed. For single-seed examples, set `seed` to the chosen integer.
+After [installation](#installation) and [data preparation](#data-preparation), train the shared actor with the identification suite.
 
 ```bash
 for stage in configs prepare train; do
-  python -B run.py "$stage" --suite identification --seeds "$seed" --run || exit 1
+  python -B run.py "$stage" --suite identification --run || exit 1
 done
 ```
 
-Use the final scheduled checkpoint. Withhold hints, seal the test cases and complete the substitution replay for this checkpoint. Set `cases` to that manifest and `test_source_attempt` to the completed replay directory. Deploy each readout on the full split.
+Set `run_root` to the prepared identification run directory and `checkpoint` to its final scheduled checkpoint. Withhold hints, seal the test cases and complete the substitution replay. Set `cases` to the manifest and `test_source_attempt` to the completed replay directory. Deploy each readout on the full split.
 
 ```bash
-run_root=runs/reproduction/identification/identification/seed${seed:?set seed}
 for arm in gated separation joint stable; do
   python -B experiment.py evaluate --root "$run_root" --arm teacher --resume "$checkpoint" \
     --split test --allow-test --operand-probe deployed --source-probe "$cases" \
@@ -282,25 +281,27 @@ python -B binding.py identifyfinal --input "$gated_attempt" --against "$separati
 
 Read `task_success` on the full split first. The `effects` section tracks changes in source decisions, actual argument use and paired task outcomes. The `complementary_stable` and `complementary_fragile` groups isolate unique sources recovered entirely from ambiguous observations. The `unmatched` group isolates violations of the copy rule. Compare coverage alongside wrong choices to distinguish corrections from withdrawals.
 
-Use the full test split for the main effect, including questions without hints and parsing failures. [Paired summaries](report.py) match question hashes and sample indices, average attempts within each question and bootstrap whole questions for a 95% percentile interval (2,000 resamples). Report training-seed variation separately. Questions with changed fixed-prefix choices form a secondary diagnostic.
+Use the full test split for the main effect, including questions without hints and parsing failures. [Paired summaries](report.py) match question hashes and sample indices, average attempts within each question and bootstrap whole questions for a 95% percentile interval (2,000 resamples). Questions with changed fixed-prefix choices form a secondary diagnostic.
 
 ## Dataflow Memory
 
+This section covers the earlier pairwise experiments. For cross-trajectory elimination, use the [identification suite](#identifying-a-source-across-questions).
+
 The `dataflow` suite learns pairwise relations between producer results and consumer arguments. An explicit reference records which result supplied an argument, even when unrelated calls intervene.
 
-Two tools can return the same varying value because they share an input. A sequence of successful literal matches can leave both sources plausible. EvoCond records an alias when two compatible results at the same output path match the same argument. It records separation when both producers are present and only one result matches. An alias and a separation from different successful base questions qualify the winning source for a provisional hint against that specific rival. Both producers must precede the consumer decision. Direct input echoes supply neither witness.
+Two tools can return the same varying value because they share an input. A sequence of successful literal matches can leave both sources plausible. ArgTrace records an alias when two compatible results at the same output path match the same argument. It records separation when both producers are present and only one result matches. An alias and a separation from different successful base questions qualify the winning source for a provisional hint against that specific rival. Both producers must precede the consumer decision. Direct input echoes supply neither witness.
 
-A hint can cause the transfer that later appears to confirm it. EvoCond fixes provisional-hint visibility by training seed and base question, shared by every rollout and revisit of that question. When the frozen bank contains proposals, only the arm assigned to withhold provisional hints can supply new literal candidates or confirm links with actual transfers. The other arm still executes, supplies actor training feedback, and logs hint use. Both arms can seed the bank while it contains no proposals. Validation and test present the deployed hints and provide no memory updates.
+A hint can cause the transfer that later appears to confirm it. ArgTrace fixes provisional-hint visibility for each base question within a training run, shared by every rollout and revisit of that question. When the frozen bank contains proposals, only the arm assigned to withhold provisional hints can supply new literal candidates or confirm links with actual transfers. The other arm still executes, supplies actor training feedback, and logs hint use. Both arms can initialize the bank while it contains no proposals. Validation and test present the deployed hints and provide no memory updates.
 
 The paired checkpoint retains a bounded set of pending source pairs and question fingerprints, so alias and separation evidence can arrive in different windows. Phase reports distinguish alias-only, separation-only, and same-question pending support. Stored links contain field paths and tool versions, with a rival identity for provisional comparisons. Older banks keep their original evidence format. Use a fresh study root for the separation rule. A true execution receipt records the actual transfer in a successful episode. The effect on task success is measured by the separate exposure test.
 
 At execution, the actor sees the semantic tool list and optional references into its current results. A provisional hint requires the winning source and its rival to resolve to one call each, with different current values. Confirmed hints take precedence. Multiple eligible references to the same slot leave the slot unhinted, even when the references currently have equal values. The argument resolver dereferences the chosen call ID and JSON Pointer before applying ordinary input checks.
 
-Ordinary binding resolves a source the caller has already specified. EvoCond learns where to suggest looking for that source. GTool uses dependencies to plan tool sequences. ToolGraph compiles a catalog-level dependency graph and uses it to score candidate actions, with its LLM estimator reading concrete arguments. EvoCond uses execution receipts to suggest a live operand while keeping the semantic ordering. Its bank is written from training only at the standard publication barrier. [GTool](https://proceedings.iclr.cc/paper_files/paper/2026/hash/715cf37ace0cb884530ab593eea6a50c-Abstract-Conference.html) · [ToolGraph](https://arxiv.org/html/2611.20569)
+Ordinary binding resolves a source the caller has already specified. ArgTrace learns where to suggest looking for that source. GTool uses dependencies to plan tool sequences. ToolGraph compiles a catalog-level dependency graph and uses it to score candidate actions, with its LLM estimator reading concrete arguments. ArgTrace uses execution receipts to suggest a live operand while keeping the semantic ordering. Its bank is written from training only at the standard publication barrier. [GTool](https://proceedings.iclr.cc/paper_files/paper/2026/hash/715cf37ace0cb884530ab593eea6a50c-Abstract-Conference.html) · [ToolGraph](https://arxiv.org/html/2611.20569)
 
-SEARL registers tools with subtask dependencies and traverses its graph to recommend tools for a new plan. EvoCond stores a producer version and output path together with a consumer version and argument slot. The actor can use that relation after unrelated calls have intervened, once the current episode has a compatible result. [SEARL](https://aclanthology.org/2026.acl-long.1125/)
+SEARL registers tools with subtask dependencies and traverses its graph to recommend tools for a new plan. ArgTrace stores a producer version and output path together with a consumer version and argument slot. The actor can use that relation after unrelated calls have intervened, once the current episode has a compatible result. [SEARL](https://aclanthology.org/2026.acl-long.1125/)
 
-**A valid tool chain can still leave the decisive argument unresolved.** A single customer identifier can lead both an order lookup and a profile lookup to return an `id`. As the customer changes, both IDs can change, even across successful runs. ToolGraph probes whether a predecessor helps its chain, and ToolSpace checks whether entire workflows replay. A source substitution probe asks a narrower question at execution time. Given both results from the same prefix, does the consumer still satisfy the task criterion if it reads the other ID? EvoCond preserves evidence about which field was actually transferred, then tests the value of that choice separately from tool order and hint exposure. [ToolGraph](https://arxiv.org/html/2611.20569) · [ToolSpace](https://arxiv.org/html/2611.05036)
+**A valid tool chain can still leave the decisive argument unresolved.** A single customer identifier can lead both an order lookup and a profile lookup to return an `id`. As the customer changes, both IDs can change, even across successful runs. ToolGraph probes whether a predecessor helps its chain, and ToolSpace checks whether entire workflows replay. A source substitution probe asks a narrower question at execution time. Given both results from the same prefix, does the consumer still satisfy the task criterion if it reads the other ID? ArgTrace preserves evidence about which field was actually transferred, then tests the value of that choice separately from tool order and hint exposure. [ToolGraph](https://arxiv.org/html/2611.20569) · [ToolSpace](https://arxiv.org/html/2611.05036)
 
 | Condition | What the actor receives |
 |---|---|
@@ -312,21 +313,21 @@ SEARL registers tools with subtask dependencies and traverses its graph to recom
 | `recurrence` | Confirmed hints and provisional hints from distinct literal values on two base questions |
 | `dataflow` | Confirmed hints and provisional hints supported by alias and separation across base questions |
 
-Run the existing `configs`, `prepare`, `train`, and `evaluate` stages with `--suite dataflow` on a fresh study root. Start every condition from the same weights and splits. Phase reports distinguish pending candidates, new proposals, confirmations, and write-eligible rollouts. The four-seed summary compares `dataflow` with `recurrence`, explicit-only learning, SEARL, and its cadence control. Each contrast covers the complete policy, including its candidate eligibility and trained actor. Read the hint coverage and source replay reports alongside pass@1 to locate any change. [run.py](run.py) · [summary.py](summary.py)
+Run the existing `configs`, `prepare`, `train`, and `evaluate` stages with `--suite dataflow` on a fresh study root. Start every condition from the same weights and splits. Phase reports distinguish pending candidates, new proposals, confirmations, and write-eligible rollouts. The summary compares `dataflow` with `recurrence`, explicit-only learning, SEARL, and its cadence control. Each contrast covers the complete policy, including its candidate eligibility and trained actor. Read the hint coverage and source replay reports alongside pass@1 to locate any change. [run.py](run.py) · [summary.py](summary.py)
 
 ### Fixed-checkpoint dataflow evaluation
 
-Choose one paired `dataflow` checkpoint for a seed using the ordinary validation selection procedure. Run the same split and checkpoint in each cell. All cells use semantic ordering, the same reference syntax and the same read-only memory snapshot. `withheld` hides all learned hints, `confirmed` shows only those verified by explicit transfers, and `deployed` additionally shows eligible proposals.
+Choose one paired `dataflow` checkpoint on validation. Set `run_root` and `checkpoint` to the run directory and its selected checkpoint. Use the same split in each cell. All cells use semantic ordering, the same reference syntax and the same read-only memory snapshot. `withheld` hides all learned hints, `confirmed` shows only those verified by explicit transfers, and `deployed` additionally shows eligible proposals.
 
 ```bash
 for mode in withheld confirmed deployed; do
-  python -B experiment.py evaluate --root runs/study/dataflow/dataflow/seed${seed:?set seed} \
-    --arm teacher --resume runs/study/dataflow/dataflow/seed${seed:?set seed}/teacher/checkpoints/global_step_10 \
+  python -B experiment.py evaluate --root "$run_root" \
+    --arm teacher --resume "$checkpoint" \
     --split validation --operand-probe "$mode" --run || break
 done
 ```
 
-Use the actual run root and selected checkpoint in place of the example. Final test uses the locked checkpoint and `--split test --allow-test`. Each attempt exports its answers, checkpoint and split fingerprints, and the first eligible prompt history and ordered-candidate fingerprints for each hint tier. Use the three answer exports in the standard judge manifest with condition labels `withheld`, `confirmed`, and `deployed`.
+Final test uses the locked checkpoint and `--split test --allow-test`. Each attempt exports its answers, checkpoint and split fingerprints, and the first eligible prompt history and ordered-candidate fingerprints for each hint tier. Use the three answer exports in the standard judge manifest with condition labels `withheld`, `confirmed`, and `deployed`.
 
 ```bash
 python -B binding.py operands --input "$withheld_attempt" --confirmed "$confirmed_attempt" \
@@ -413,7 +414,7 @@ The `sources` report matches sealed questions by producer and consumer versions,
 
 ### Matched source choices
 
-Train `dataflow` from a fresh study root with this version. The checkpoint saves a Recurrence shadow bank alongside EvoCond. Both banks learn from the same write-eligible training episodes and predecision call frontiers. The shadow bank stays out of actor prompts. Earlier checkpoints without this bank can still run the ordinary source substitution test. The matched comparison requires the shadow bank from training.
+Train `dataflow` from a fresh study root with this version. The checkpoint saves a Recurrence shadow bank alongside ArgTrace. Both banks learn from the same write-eligible training episodes and predecision call frontiers. The shadow bank stays out of actor prompts. Earlier checkpoints without this bank can still run the ordinary source substitution test. The matched comparison requires the shadow bank from training.
 
 Use the same checkpoint for trace collection, case sealing, and source replay. Add `--source-choices` to the sealed source replay. Run the offline scorer from the completed attempt after the actor releases its GPU allocation.
 
@@ -440,15 +441,15 @@ For each fixed producer pair and consumer slot, both temporary banks receive two
 
 ### Train and deploy equal-count witness banks
 
-The `witnesses` suite trains one shared actor per seed from the configured initialization. Both banks use successful training rollouts from this run. The actor trains with common explicit references, and the paired literal proposals stay hidden. At each checkpoint barrier, the two banks share the same explicit links and train on two distinct base questions per eligible source pair. The `alias` bank receives two equal-value witnesses. The `separated` bank substitutes one separating witness for the second equal-value witness. The barrier saves the evidence pool, both bank fingerprints, and the cumulative training rollout and tool counts. Repeated rollouts of the same question contribute at most one witness to a source pair.
+The `witnesses` suite trains one shared actor from the configured initialization. Both banks use successful training rollouts from this run. The actor trains with common explicit references, and the paired literal proposals stay hidden. At each checkpoint barrier, the two banks share the same explicit links and train on two distinct base questions per eligible source pair. The `alias` bank receives two equal-value witnesses. The `separated` bank substitutes one separating witness for the second equal-value witness. The barrier saves the evidence pool, both bank fingerprints, and the cumulative training rollout and tool counts. Repeated rollouts of the same question contribute at most one witness to a source pair.
 
 ```bash
 for stage in configs prepare train; do
-  python -B run.py "$stage" --suite witnesses --seeds "$seed" --run || break
+  python -B run.py "$stage" --suite witnesses --run || break
 done
 ```
 
-Use the final scheduled checkpoint from `runs/reproduction/witnesses/witnesses/seed<seed>` for both deployments. With that checkpoint, collect hints-withheld test traces, mine and seal cases, then complete the hints-withheld substitution with `--source-choices`. All test commands use `--split test --allow-test`. These replays establish which slots are sensitive and record the frozen prefixes for comparing the learned banks.
+Set `run_root` to the prepared witnesses run directory. Use its final scheduled checkpoint for both deployments. With that checkpoint, collect hints-withheld test traces, mine and seal cases, then complete the hints-withheld substitution with `--source-choices`. All test commands use `--split test --allow-test`. These replays establish which slots are sensitive and record the frozen prefixes for comparing the learned banks.
 
 ```bash
 for arm in alias separated; do
@@ -461,7 +462,7 @@ python -B binding.py witnessfinal --input "$alias_attempt" --against "$separated
   --output "$final_report" --run
 ```
 
-Score the two deployed answer exports as `alias` and `separated` in one test judge manifest. The two arms share the trained checkpoint, semantic tool list, and per-episode tool and generation limits. The report verifies the saved banks and scheduled questions, compares source choices on identical replay prefixes, and reports paired pass@1 on the complete split. It also gives joint choice and task transitions on the independently verified sensitive cases. The two deployed executions can take different paths after receiving their respective hints. Run the same procedure separately for each declared seed. [run.py](run.py) · [experiment.py](experiment.py) · [binding.py](binding.py)
+Score the two deployed answer exports as `alias` and `separated` in one test judge manifest. The two arms share the trained checkpoint, semantic tool list, and per-episode tool and generation limits. The report verifies the saved banks and scheduled questions, compares source choices on identical replay prefixes, and reports paired pass@1 on the complete split. It also gives joint choice and task transitions on the independently verified sensitive cases. The two deployed executions can take different paths after receiving their respective hints. [run.py](run.py) · [experiment.py](experiment.py) · [binding.py](binding.py)
 
 The offline `binding.py witnesses` report also includes a two-question control, `two_separations`. It takes the first two unambiguous separating questions by validation hash, even for pairs with no equal-value history. Disagreement forces abstention. Its `matched_comparisons` evaluates two equal observations, one equal and one separating observation, and two separating observations on exactly the same eligible test questions. The mixed and separation-only conditions share their first separating question. This pairwise replay complements the full-prefix deployments above.
 
@@ -562,13 +563,13 @@ Read full-split paired pass@1 and call counts first. Only the withheld prefixes 
 
 ### ToolGraph-style scoring protocol
 
-All three selectors receive the same two sources for one consumer slot. Recurrence and EvoCond apply their learned references to that pair. The ToolGraph-style $Q_{\mathrm{llm}}$ adapter reads the predecision history, prior results, tool contracts and the two resolved calls. It gives each call a 0–10 score in both candidate orders. Both passes must prefer the same source by `--score-margin` points (default 1). Ties, small margins and reversals are abstentions. Malformed scores or context overflow are counted separately. The report keeps missed and unaligned replays in the sealed-case denominator. For valid pairs, it reports correct, wrong and abstained choices separately on sensitive and interchangeable cases, plus per-question Recurrence-to-EvoCond transitions, paired accuracy intervals on sensitive cases and scorer cost.
+All three selectors receive the same two sources for one consumer slot. Recurrence and ArgTrace apply their learned references to that pair. The ToolGraph-style $Q_{\mathrm{llm}}$ adapter reads the predecision history, prior results, tool contracts and the two resolved calls. It gives each call a 0–10 score in both candidate orders. Both passes must prefer the same source by `--score-margin` points (default 1). Ties, small margins and reversals are abstentions. Malformed scores or context overflow are counted separately. The report keeps missed and unaligned replays in the sealed-case denominator. For valid pairs, it reports correct, wrong and abstained choices separately on sensitive and interchangeable cases, plus per-question Recurrence-to-ArgTrace transitions, paired accuracy intervals on sensitive cases and scorer cost.
 
 ToolGraph uses catalog probes and a graph-derived action prior. The adapter uses the same neutral tool prior for both candidates since they call the same tool. By default, catalog evidence is the exact field-name relation. Pass `--graph` to add a separately prepared catalog with frozen schema or probe evidence. The JSON object has `format: evocond_toolgraph_catalog_v1` and an `edges` array. Each edge contains `source` and `consumer` tool version hashes, the source JSON Pointer `path`, consumer `argument`, `confidence` in `[0, 1]` and a short `evidence` string. Freeze the catalog and score margin before final test. The scorer input excludes the annotated label, expected result, natural consumer outcome and replay scores. [ToolGraph](https://arxiv.org/html/2611.20569v1)
 
 ### Evidence lookup before consumption
 
-When two live sources leave a required operand ambiguous, EvoCond can suggest a third evidence tool before the consumer. The tool must already be visible, have an execution-confirmed link into that slot, declare an isolated read-only computation, and accept required typed arguments grounded in the two producers' shared inputs. An episode offers at most one lookup. Both a lookup and the intended consumer must fit the remaining tool and turn budget. With tied values, a distinct lookup result supplies an alternative source. With distinct values, the lookup can corroborate one of them. The actor chooses whether to call the tool or use the evidence.
+When two live sources leave a required operand ambiguous, ArgTrace can suggest a third evidence tool before the consumer. The tool must already be visible, have an execution-confirmed link into that slot, declare an isolated read-only computation, and accept required typed arguments grounded in the two producers' shared inputs. An episode offers at most one lookup. Both a lookup and the intended consumer must fit the remaining tool and turn budget. With tied values, a distinct lookup result supplies an alternative source. With distinct values, the lookup can corroborate one of them. The actor chooses whether to call the tool or use the evidence.
 
 Reuse the same Dataflow checkpoint and independently sealed cases from the source substitution workflow. Each arm retains the deployed operand hints, semantic retrieval rule, token and turn limits, and hard tool cap set by `max_turns`. At the first eligible prefix, `control` records the opportunity silently, `reminder` identifies the ambiguous slot and suggests gathering evidence, `route` adds the exact lookup call, and `guided` can add a checked reference after the lookup. The lookup consumes an ordinary actor action. The paired report verifies the first prefix, tool order, and shadow plan across the supplied arms.
 
@@ -585,6 +586,8 @@ python -B binding.py lookup --input "$control_attempt" --guided "$guided_attempt
 Score all completed answer exports with the existing judge manifest under the corresponding arm labels. Compare `route` with `reminder` for the value of the structure-selected call and `guided` with `route` for the additional checked reference. The report counts how often the checked reference actually changes the displayed hints. It pairs full-split pass@1, matched opportunities, and opportunities targeting the reviewed consumer and slot. For reviewed executions with unchanged surrounding arguments, it checks the actual consumer result against the sealed predicate, including outcomes reached with an unlabelled value. It reports calls, measured tokens and elapsed time, unavailable results, errors, and unreached consumers separately. Use the same frozen settings for the locked final test. [experiment.py](experiment.py) · [binding.py](binding.py)
 
 ## Architecture
+
+The diagram and adoption equations below describe the tool-ordering experiments. For the paper’s argument-source algorithm, see [equations (1)–(16)](#identifying-a-source-across-questions).
 
 ```mermaid
 ---
@@ -633,7 +636,7 @@ Capability compatibility, relation support, and adoption value answer different 
 
 Three bottlenecks shape the design:
 
-| Bottleneck | EvoCond decision | Matched evaluation |
+| Bottleneck | ArgTrace decision | Matched evaluation |
 |---|---|---|
 | Shared capabilities can require conflicting combination preferences | Retain condition-feedback events and reconstruct the current relation | Preserve, erase, or shuffle conditions with the same events and candidates |
 | Actor learning changes the value of previously useful guidance | Bind adoption credit to the receiving actor and execution snapshot | Cross old/new actors with old/new relation banks |
@@ -663,7 +666,7 @@ Within a frozen execution window, a preselected retrieval point receives one ran
 
 ### Method and Equations
 
-EvoCond separates the evidence used to propose a tool combination from the credit used to adopt it. A relation can remain applicable after the actor has learned to solve the task without its guidance. The implementation therefore retains condition-feedback events and evaluates actual tool lists against the same actor's semantic list.
+ArgTrace separates the evidence used to propose a tool combination from the credit used to adopt it. A relation can remain applicable after the actor has learned to solve the task without its guidance. The implementation therefore retains condition-feedback events and evaluates actual tool lists against the same actor's semantic list.
 
 **Conditional reconstruction.** For compatible historical samples, let $\omega_{hs}(c)$ combine the context kernel, age decay, and within-question normalization. The signed edge is
 
@@ -745,7 +748,7 @@ The old/new actor and bank cells separate actor change, bank change, and their i
 ## Project Structure
 
 ```text
-EvoCond/
+ArgTrace/
 |-- control/       # Conditional memory, adoption, and execution controls
 |-- flow/          # Dynamic tool execution and trajectory collection
 |-- model/         # Policy and training support
@@ -757,9 +760,9 @@ EvoCond/
 |-- assets.py      # Download and verify model and dataset sources
 |-- convert.py     # Convert declared source schemas into training splits
 |-- experiment.py  # Freeze, train, resume, and evaluate an experiment
-|-- run.py         # Launch the four eight-GPU seed configurations
+|-- run.py         # Launch the experiment suites
 |-- study.py       # Matched main and ablation conditions
-|-- summary.py     # Aggregate complete four-seed test reports
+|-- summary.py     # Aggregate test reports
 |-- fatigue.py     # Inspect memory value and actor-by-memory controls
 |-- test.py        # Run regression tests
 ```
@@ -785,8 +788,8 @@ The actor is [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B). Tool retrieval us
 ## Installation
 
 ```bash
-git clone https://github.com/wlz05/EvoCond.git
-cd EvoCond
+git clone https://github.com/wlz05/ArgTrace.git
+cd ArgTrace
 python source.py --run
 python install.py --profile native
 python install.py --profile native --requirements assets/deployment/requirements.txt
@@ -817,7 +820,7 @@ The primary metric is **pass@1 accuracy**, following [SEARL](https://aclantholog
 
 ## Data Preparation
 
-The experiment proceeds from fixed source partitions to prepared Parquet inputs, seeded online training, validation-selected paired checkpoints, and final benchmark scoring.
+The experiment proceeds from fixed source partitions to prepared Parquet inputs, online training, validation-selected paired checkpoints, and final benchmark scoring.
 
 ```bash
 python assets.py --root assets --assets datasets evaluation retriever judge --mirror --run
@@ -836,7 +839,7 @@ Tool-star supplies the 10,000-question RL training pool. Final evaluation uses t
 | Online validation | `qa_test_our_plan.parquet`, `test_math_v2_our_plan.parquet`, and `test_aime25_our_plan.parquet`, passed through `VAL_FILES` | `assets/splits/validation.parquet` |
 | Final benchmark evaluation | The fixed ARPO benchmark test partitions used by SEARL | Frozen test exports named by the experiment and per-benchmark judge manifests |
 
-Use the supplied partition memberships and record source versions, row counts, and checksums in `assets/deployment/datasets.json`. The released entry specifies validation files rather than a new split percentage. File roles follow `TRAIN_FILES` and `VAL_FILES`, including validation filenames containing `test`. An export into one file per role preserves the contributing rows and source identities. All conditions and seeds use the same prepared partitions.
+Use the supplied partition memberships and record source versions, row counts, and checksums in `assets/deployment/datasets.json`. The released entry specifies validation files rather than a new split percentage. File roles follow `TRAIN_FILES` and `VAL_FILES`, including validation filenames containing `test`. An export into one file per role preserves the contributing rows and source identities. All conditions use the same prepared partitions.
 
 The experiment audits actual questions and declared task groups across all three roles before launch. Upstream filenames and role declarations do not establish disjointness: validation exports containing final benchmark questions are rejected. Validation alone selects checkpoints; final benchmark feedback never updates the actor, relation bank or teacher. A grouped development holdout is an explicitly recorded adapted split, while the fixed benchmark evaluation membership is preserved.
 
@@ -928,7 +931,9 @@ An error while finalizing an episode, or an I/O failure while publishing a phase
 
 ## Reproducibility
 
-`configs/contextual.json` specifies the eight-GPU experiment. `run.py` generates configurations for four training runs, holding dataset partitions fixed. Every condition starts from the same initial Qwen3-4B checkpoint with an empty generated-tool inventory and the same built-in Python and search tools. Source, weights, data, deployment receipt, initialization stage, and execution settings are frozen before training.
+The original ordering condition retains its on-disk ID `evocond`. Use the literal condition IDs and versioned format strings shown in the commands and manifests to load existing runs. For ArgTrace, select `identification` with the `stable` rule.
+
+`configs/contextual.json` specifies the eight-GPU experiment. `run.py` holds dataset partitions fixed across configurations. Every condition starts from the same initial Qwen3-4B checkpoint with an empty generated-tool inventory and the same built-in Python and search tools. Source, weights, data, deployment receipt, initialization stage, and execution settings are frozen before training.
 
 To start from a supervised fine-tuning checkpoint, set `initialization.stage` to `coldstart`, record the supplied checkpoint in `initialization.source`, and set `model` to that Qwen3-4B checkpoint in every condition. The starter configuration also supports a declared `pretrained` comparison. Model architecture and weight fingerprints identify the common starting actor.
 
@@ -942,12 +947,12 @@ Preparation and launch derive the schedule from the same frozen training-row cou
 
 For stage width greater than one, each non-boundary batch reserves an evaluation slot. A short final stage ends at its epoch boundary; a single-batch tail has no teacher evaluation before that boundary. With stage width one, every batch reserves a slot. Multi-epoch schedules count all epochs. Missing support, insufficient hold-out data, or a rejected proposal does not reduce the predeclared denominator. Runtime accounting uses evaluation slots rather than collection-phase numbers, and checkpoint recovery continues the same allocation.
 
-Inspect a measured update using its exact frozen protocol and phase report:
+Set `run_root` to the prepared ordering run directory. Inspect an update using its frozen protocol and phase report.
 
 ```bash
 python calibrate.py \
-  --config runs/reproduction/main/evocond/seed${seed:?set seed}/protocol.json \
-  --phase runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/runtime/phases/phase0.json
+  --config "$run_root/protocol.json" \
+  --phase "$run_root/teacher/runtime/phases/phase0.json"
 ```
 
 For a raw configuration, supply the prepared training count to resolve the same schedule. Add `--simulate` for the independent synthetic scenarios:
@@ -966,7 +971,7 @@ python calibrate.py --config configs/contextual.json --questions 10000 --size 19
 | `pace` | Same native graph and credit | Every two batches |
 | `evocond` | Full conditional memory and adoption teacher | Every two batches |
 
-`pace` isolates the actor update cadence; its graph keeps the SEARL update path. All conditions share actor initialization, data order per seed, tools, isolation, reward functions, and generation budgets. The semantic-only control belongs to the ablation suite; `searl` uses the native tool graph.
+`pace` isolates the actor update cadence; its graph keeps the SEARL update path. All conditions share actor initialization, data order, tools, isolation, reward functions, and generation budgets. The semantic-only control belongs to the ablation suite; `searl` uses the native tool graph.
 
 ```bash
 python run.py configs --suite main --run
@@ -975,19 +980,19 @@ python run.py train --suite main --run
 python run.py status --suite main
 ```
 
-These commands train each condition and seed sequentially on the same eight GPUs. `--conditions evocond --seeds "$seed"` selects one job. Without `--run`, configuration and training commands print their plans. A shared GPU lock prevents a second condition from starting on the same allocation.
+These commands train the conditions sequentially on the same GPU allocation. Omit `--run` to preview the plan. A shared lock prevents concurrent jobs on that allocation.
 
 Repeat the same `configs` or `prepare` command after an interrupted preparation. Matching complete artifacts are reused and missing configurations are filled in; differing artifacts stop preparation. A missing runtime configuration inside an arm that already contains execution state requires recovery of that original configuration before launch.
 
 ### Training Sampling
 
-The [native sampler](baselines/SEARL-official/verl/trainer/train.py) shuffles the fixed training rows without replacement using the job seed. One epoch visits the training partition once; each selected base question generates eight online rollouts. Conditions with the same seed receive the same question order. SEARL's tool-anchored credit and EvoCond's adoption learner operate on those collected trajectories.
+The [native sampler](baselines/SEARL-official/verl/trainer/train.py) shuffles the fixed training rows without replacement. One epoch visits the training partition once; each selected base question generates eight online rollouts. Matched conditions receive the same question order. SEARL's tool-anchored credit and ArgTrace's adoption learner operate on those collected trajectories.
 
 The collection batch is 384 base questions, with eight rollouts per question: 3072 trajectories per full collection batch. Eight GPUs divide the question batch into 48 questions per GPU. Full two-batch windows contain 768 questions and 6144 trajectories. The final batch and final short window are retained. For 10,000 training questions this gives 27 collection batches and a final single-batch window of 16 questions. The frozen protocol records actual window sizes and update calls. Training runs on one server with eight H100 GPUs.
 
 ## Ablation Experiments
 
-| Condition | Change from full EvoCond |
+| Condition | Change from full ArgTrace |
 |---|---|
 | `semantic` | Present semantic retrieval only |
 | `pooled` | Erase relation conditions and use fixed fusion, alpha = 0.5 |
@@ -1003,49 +1008,49 @@ python run.py train --suite ablation --run
 python ablation.py --suite statistics
 ```
 
-Each training ablation restarts from the common actor checkpoint and its own empty inventory. The `statistics` suite contains full EvoCond, the combined raw conditional bandit control (`simple`), and the confidence-bound-only control (`bernstein`). Fixed-actor, fixed-memory mechanism evaluation is separate from these independently trained systems.
+Each training ablation restarts from the common actor checkpoint and its own empty inventory. The `statistics` suite contains full ArgTrace, the combined raw conditional bandit control (`simple`), and the confidence-bound-only control (`bernstein`). Fixed-actor, fixed-memory mechanism evaluation is separate from these independently trained systems.
 
 ## Memory Fatigue
 
 Each contextual training phase records the inventory used for retrieval, the pending publication inventory, and a randomized estimate of nonsemantic tool-list value relative to the semantic list. The estimate includes all preselected base questions and separates terminal success lift, clipped cost lift, and net utility. It uses the logged probabilities with a fixed reward midpoint, adding no reward head or adoption threshold.
 
 ```bash
-python fatigue.py --root runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/runtime \
+python fatigue.py --root "$run_root/teacher/runtime" \
   --output outputs/memoryvalue.json
-python fatigue.py --panel assets/deployment/fatigue/seed${seed:?set seed}/panel.json \
+python fatigue.py --panel "$panel" \
   --output outputs/fatigue.json
 python fatigue.py --panels "${panels[@]}" \
   --output outputs/fatiguesummary.json
 ```
 
-The trace command summarizes completed training windows. Set `panels` to a Bash array of exported panel paths, one per seed. The panel commands analyze exported frozen evaluations with old/new actors crossed with old/new relation banks, using common tasks, capabilities, budgets, and a fixed structural presentation rule. They separate actor, relation-bank, and interaction effects; optional adopted outcomes measure the current teacher's recovery separately. Four-seed aggregation uses independent training runs as its uncertainty unit. Populate `configs/fatigue.example.json` with the SHA-256 values for the actor checkpoints, relation banks, common protocol, and measured cell files. The existing DR teacher and deployment rule govern training; diagnostic outputs do not change the policy.
+The trace command summarizes completed training windows. Use `panel` for one exported panel and `panels` for a Bash array of panel paths. The panel commands analyze exported frozen evaluations with old/new actors crossed with old/new relation banks, using common tasks, capabilities, budgets, and a fixed structural presentation rule. They separate actor, relation-bank, and interaction effects; optional adopted outcomes measure the current teacher's recovery separately. Aggregation uses independent training runs as its uncertainty unit. Populate `configs/fatigue.example.json` with the SHA-256 values for the actor checkpoints, relation banks, common protocol, and measured cell files. The existing DR teacher and deployment rule govern training; diagnostic outputs do not change the policy.
 
 Each panel cell reports `paired_success`: observed rescues, harms, unchanged successes, and unchanged failures. Conditional rescue and harm rates retain their opportunity counts. The panel also reports `clipped_cost_lift`, making the net-utility change traceable to success changes and the exact cost scale used by the reward.
 
-For each fixed bank, `receiver_transfer` compares the old and new actors on the same ordered tasks. It reports relative-value changes, both directions of strict preference reversal, source/target ties, the loss from carrying the old observed choice forward, and the equal-weight loss of sharing one observed choice between receivers. Source ties select semantic presentation. These are retrospective diagnostics of the measured panel; randomized held-out adoption evaluation supplies deployment evidence. Four-seed summaries keep each seed's values and use training runs as the uncertainty unit.
+For each fixed bank, `receiver_transfer` compares the old and new actors on the same ordered tasks. It reports relative-value changes, both directions of strict preference reversal, source/target ties, the loss from carrying the old observed choice forward, and the equal-weight loss of sharing one observed choice between receivers. Source ties select semantic presentation. These are retrospective diagnostics of the measured panel; randomized held-out adoption evaluation supplies deployment evidence.
 
 ## Evaluation
 
 ### Validation and Checkpoint Selection
 
-Training begins with validation. The eight-GPU recipe validates and saves every two collection batches at the actor-memory barriers. Validation runs through the native reward path; candidate checkpoints retain the paired actor and memory snapshot used for that validation.
+Training begins with validation. The eight-GPU recipe validates and saves every two collection batches at the actor-memory barriers. Validation runs through the native reward path; candidate checkpoints retain the paired actor and memory snapshot used for that validation. Set `run_root` to the prepared ordering run directory and `checkpoint` to a saved actor and memory snapshot.
 
 ```bash
-python run.py evaluate --suite main --conditions evocond --seeds "$seed" \
-  --resume runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/checkpoints/global_step_27 \
+python -B experiment.py evaluate --root "$run_root" --arm teacher \
+  --resume "$checkpoint" \
   --split validation --run
 ```
 
-For each condition and seed, choose the saved candidate with the highest declared validation score on the fixed validation partition. Native `val-core` metrics use `acc` when available and `reward` otherwise; keep the scoring route and aggregate selection metric the same across conditions. Record the selected paired checkpoint in `configs/checkpoints.example.json` or a study-specific map with the same schema. The runner uses that explicit selection. `global_step_27` is a checkpoint-path example for a 10,000-question schedule; replace it with the selected saved step reported by `status`.
+For each condition, choose the saved candidate with the highest declared validation score on the fixed validation partition. Native `val-core` metrics use `acc` when available and `reward` otherwise; keep the scoring route and aggregate selection metric the same across conditions. Record the selected paired checkpoint in `configs/checkpoints.example.json` or a study-specific map with the same schema. The runner uses that explicit selection.
 
-The example checkpoint map at `configs/checkpoints.example.json` covers the three main conditions for one seed. Select that seed with `--seeds`, or extend the map to the complete set of seeds and conditions. Resolve judge and result manifest paths relative to the manifest and provide the file checksums before running either manifest.
+Complete the checkpoint map for every scheduled job. Resolve prediction and result paths relative to their manifest and verify the file checksums before scoring.
 
 ### Final Benchmark Test
 
 Run the selected checkpoint map on the fixed test partitions:
 
 ```bash
-python run.py evaluate --suite main --seeds "$seed" \
+python run.py evaluate --suite main \
   --checkpoints configs/checkpoints.example.json --split test --allow-test --run
 ```
 
@@ -1058,16 +1063,16 @@ python judge.py --manifest assets/deployment/judge.json \
 python summary.py --manifest assets/deployment/results.json --output outputs/summary.json
 ```
 
-Use `configs/judge.example.json` for the actual study labels and `configs/results.example.json` for aggregation. These examples are restored by [source.py](source.py). The scoring command distributes Qwen3-32B across eight GPUs; run it after releasing the actor allocation or on a separate allocation. [summary.py](summary.py) reports per-benchmark mean and sample standard deviation over the four training seeds, plus macro and question-weighted summaries. A complete test denominator is required in every condition.
+Use `configs/judge.example.json` for the actual study labels and `configs/results.example.json` for aggregation. These examples are restored by [source.py](source.py). The scoring command distributes Qwen3-32B across eight GPUs; run it after releasing the actor allocation or on a separate allocation. [summary.py](summary.py) reports per-benchmark mean and sample standard deviation, plus macro and question-weighted summaries. A complete test denominator is required in every condition.
 
-For interrupted training, select one condition and seed and pass its paired checkpoint explicitly:
+To resume an interrupted ordering run, use its directory and paired checkpoint.
 
 ```bash
-python run.py train --suite main --conditions evocond --seeds "$seed" \
-  --resume runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/checkpoints/global_step_20 --run
+python -B experiment.py train --root "$run_root" --arm teacher \
+  --resume "$checkpoint" --run
 ```
 
-Replace the example step with a paired checkpoint in the `status` output's `checkpoints` list. `incomplete_checkpoints` lists rejected candidates and their reasons. Checkpoints bind actor weights, optimizer and data position, tool graph, registry, and adoption state. Training cannot resume an older step while later checkpoint paths remain in the same branch. Preserve and move those later artifacts outside that branch before replaying an interrupted window; evaluation can use an earlier validation-selected checkpoint without changing later checkpoints. Existing frozen runs retain their original configuration; a changed source or protocol uses a new study root. Judge, summary, and fatigue commands preserve existing output paths; choose a new output name for another report. The judge output's parent directory must exist.
+Set `checkpoint` to a paired checkpoint in the `status` output's `checkpoints` list. `incomplete_checkpoints` lists rejected candidates and their reasons. Checkpoints bind actor weights, optimizer and data position, tool graph, registry, and adoption state. Training cannot resume an older step while later checkpoint paths remain in the same branch. Preserve and move those later artifacts outside that branch before replaying an interrupted window; evaluation can use an earlier validation-selected checkpoint without changing later checkpoints. Existing frozen runs retain their original configuration; a changed source or protocol uses a new study root. Judge, summary, and fatigue commands preserve existing output paths; choose a new output name for another report. The judge output's parent directory must exist.
 
 Resume on the same eight-device world size and keep all rank shards together with `data.pt`, `method_runtime`, and `checkpoint.json`. The trainer publishes this commit record after writing the model, optimizer, scheduler/RNG, iterator, and memory files. It records each member's size and SHA256, then atomically advances the latest-step pointer. A directory without the commit record remains incomplete.
 
@@ -1085,7 +1090,7 @@ GraphRAG rebuilds embeddings, lexical indices, communities, and summaries from t
 
 ### Method Questions
 
-EvoCond's method chain is capability sharing, conditional proposal reconstruction, current-actor adoption, and renewed evaluation after co-evolution. The mechanism study follows the same order:
+ArgTrace's method chain is capability sharing, conditional proposal reconstruction, current-actor adoption, and renewed evaluation after co-evolution. The mechanism study follows the same order:
 
 | Question | Matched comparison | Observation |
 |---|---|---|
@@ -1097,7 +1102,7 @@ Vary relation scale and condition heterogeneity separately. More edges or events
 
 ### Shared Setup
 
-All main and training-ablation configurations specify one eight-H100 SXM 80GB server with NVLink/NVSwitch, Qwen3-4B in non-thinking mode, and four independent training runs. Each seed uses the same data order across conditions. Data partitions do not change with training seeds. Checkpoint content, rather than its directory name, identifies the common starting actor. Declare `pretrained` or `coldstart` in `initialization`; a cold-start checkpoint is shared by all conditions.
+The ordering study uses Qwen3-4B in non-thinking mode on one server with eight H100 SXM 80GB GPUs connected through NVLink/NVSwitch. Conditions share the data partitions, question order and starting weights. Declare `pretrained` or `coldstart` in `initialization`.
 
 | Training parameter | Default |
 |---|---|
@@ -1136,9 +1141,9 @@ Use the same config and overrides at every stage. Generation and turn overrides 
 | `pace` | Native graph and credit, actor cadence control | 1 |
 | `evocond` | Conditional relations and learned adoption | 1 |
 
-SEARL and EvoCond each maintain a private inventory generated by their own training trajectories. `pace` changes actor update cadence while preserving the native graph update path. The main comparison measures the complete learned systems. The cadence control separates a change in actor optimization rhythm from a change in retrieval memory. Collection calls, actual update calls, generated trajectories, tokens, wall time, and memory usage are distinct budget fields.
+SEARL and ArgTrace each maintain a private inventory generated by their own training trajectories. `pace` changes actor update cadence while preserving the native graph update path. The main comparison measures the complete learned systems. The cadence control separates a change in actor optimization rhythm from a change in retrieval memory. Collection calls, actual update calls, generated trajectories, tokens, wall time, and memory usage are distinct budget fields.
 
-With all three main conditions present, [summary.py](summary.py) reports `system_comparison`: `total` is EvoCond minus SEARL, `cadence` is pace minus SEARL, and `matched_cadence` is EvoCond minus pace. The last two add to the total for each benchmark and seed. These comparisons describe independently trained systems; the frozen mechanism panels below evaluate individual decisions.
+With all three main conditions present, [summary.py](summary.py) reports `system_comparison`: `total` is ArgTrace minus SEARL, `cadence` is pace minus SEARL, and `matched_cadence` is ArgTrace minus pace. The last two add to the total for each benchmark. These comparisons describe independently trained systems; the frozen mechanism panels below evaluate individual decisions.
 
 `main/searl` uses the native graph; `ablation/semantic` supplies the semantic-reading control. Job names are frozen in `matrix.json` and each job's `protocol.json`.
 
@@ -1163,7 +1168,7 @@ The core comparison crosses the evidence representation with the adoption rule:
 | Context-erased | `pooled` | `global` |
 | Conditional | `fixed` | `evocond` |
 
-Each row tests adoption with a fixed evidence rule; each column tests conditional evidence with a fixed adoption rule. With all four labels present, `summary.py` adds `conditional_adoption`: the four simple effects, each factor's effect averaged over the other factor, and the interaction `evocond - fixed - global + pooled`. Coefficients and per-seed estimates are included. Differences use accuracy fractions; multiply by 100 for percentage points. These are contrasts between independently trained systems. Compare against `semantic` to measure retained assistance and against `simple` to measure the benefit of learned representations. Frozen paired evaluations distinguish retained rescues from avoided harms, with full cost reported alongside utility.
+Each row tests adoption with a fixed evidence rule; each column tests conditional evidence with a fixed adoption rule. With all four labels present, `summary.py` adds `conditional_adoption`: the four simple effects, each factor's effect averaged over the other factor, and the interaction `evocond - fixed - global + pooled`. Differences use accuracy fractions; multiply by 100 for percentage points. These are contrasts between independently trained systems. Compare against `semantic` to measure retained assistance and against `simple` to measure the benefit of learned representations. Frozen paired evaluations distinguish retained rescues from avoided harms, with full cost reported alongside utility.
 
 Generate this four-condition subset in a new run root; frozen matrices and completed experiments are preserved:
 
@@ -1171,7 +1176,7 @@ Generate this four-condition subset in a new run root; frozen matrices and compl
 python run.py configs --root runs/relations --suite ablation --conditions pooled global fixed evocond --run
 ```
 
-The statistical suite compares full EvoCond, `simple` (raw geometry and untrained identity with the same conditional bandit), and `bernstein` (only the confidence rule changes). `simple` is a combined reference, not a single-module ablation. Sensitivity sweeps use validation only; test results do not select thresholds, confidence rules, or checkpoints.
+The statistical suite compares full ArgTrace, `simple` (raw geometry and untrained identity with the same conditional bandit), and `bernstein` (only the confidence rule changes). `simple` is a combined reference, not a single-module ablation. Sensitivity sweeps use validation only; test results do not select thresholds, confidence rules, or checkpoints.
 
 ### Epoch Tails and Checkpoints
 
@@ -1181,7 +1186,7 @@ Configuration and launch-lock files are published only after a complete write. I
 
 No base question is dropped or duplicated to fill a batch. The last collection batch retains its actual size. A short final actor-memory window publishes all its events and updates the actor once. At the next epoch, the two-batch schedule restarts. The frozen schedule records `questions_per_epoch`, `window_questions`, `tail_questions`, and `total_actor_updates`.
 
-For 10,000 training questions and batch 384, the schedule contains 27 collection batches, with 16 questions in the final batch. Native SEARL performs 27 actor update calls; `pace` and EvoCond perform 14. The final single-batch update covers 16 questions. These counts describe calls into the native actor updater; optimizer minibatch steps remain part of the native training log.
+For 10,000 training questions and batch 384, the schedule contains 27 collection batches, with 16 questions in the final batch. Native SEARL performs 27 actor update calls; `pace` and ArgTrace perform 14. The final single-batch update covers 16 questions. These counts describe calls into the native actor updater; optimizer minibatch steps remain part of the native training log.
 
 Save and validate at declared actor barriers and the final short window. Recovery restores the paired actor, optimizer, data iterator, graph, registry, and teacher state. An interrupted incomplete window resumes from the preceding paired checkpoint, replaying that window under the same frozen inputs. Preparation is idempotent only for identical artifacts. A changed source or protocol uses a new run directory.
 
@@ -1191,11 +1196,11 @@ Native batch assembly validates sequence lengths, response masks, metadata, and 
 
 ### Test Evaluation
 
-Use one greedy answer per scheduled base question, `do_sample=false`, temperature 0, top-p 1, and identical execution limits across conditions. Select checkpoints using validation before test evaluation. A checkpoint map explicitly names every condition/seed checkpoint; test access requires `--allow-test`.
+Use one greedy answer per scheduled base question, `do_sample=false`, temperature 0, top-p 1, and identical execution limits across conditions. Select checkpoints using validation before test evaluation. A checkpoint map explicitly names the selected checkpoint for each job; test access requires `--allow-test`.
 
-Evaluate each benchmark separately. Shared memory is frozen on test, while newly created tools remain private to their current task. The v2 judge uses the declared reference set as the denominator: missing or failed predictions become empty answers and score zero; duplicate predictions and identity mismatches raise errors. Corrupt judge responses do not become model failures. The same Qwen3-32B snapshot, parser, and judge generation settings score all conditions. Four-seed aggregation matches the dataset content hash, input format, question mapping, answer mapping, and reference count. Moving identical input files keeps their identity; changing their interpreted fields creates a different evaluation.
+Evaluate each benchmark separately. Shared memory is frozen on test, while newly created tools remain private to their current task. The v2 judge uses the declared reference set as the denominator: missing or failed predictions become empty answers and score zero; duplicate predictions and identity mismatches raise errors. Corrupt judge responses do not become model failures. The same Qwen3-32B snapshot, parser, and judge generation settings score all conditions. Aggregation matches the dataset content hash, input format, question mapping, answer mapping, and reference count. Moving identical input files keeps their identity; changing their interpreted fields creates a different evaluation.
 
-The default experiment uses four random seeds. For each condition and benchmark, calculate test accuracy separately for every selected seed checkpoint, then report the arithmetic mean of the four scores and the sample standard deviation with denominator three. Each seed has equal weight; predictions are not pooled or ensembled before metric calculation. Four training seeds produce four accuracy values per condition and benchmark. Report their mean and sample standard deviation; repeated training rollouts are not extra test questions. Report per-benchmark values first, then explicitly distinguish benchmark macro-average from question-weighted average. `summary.py` requires the complete benchmark-by-seed grid, matching test fingerprints and denominators, and the same judge settings. Question-paired intervals remain separate from between-seed variation.
+Compute accuracy separately for each benchmark and condition. Report per-benchmark scores before macro and question-weighted averages. `summary.py` checks that reports cover the full evaluation grid with matching test fingerprints, denominators and judge settings.
 
 The judge rechecks manifest, reference, prediction, alignment, and scoring-code hashes after loading Qwen3-32B and before publishing the final report. A changed input stops scoring without a completed `judge_report.json`; partial records remain available for inspection. Retry with the frozen inputs and a new output directory. Dataset, prediction, and alignment paths use forward slashes relative to the manifest directory, including `../` when needed. Parser calls receive independent row copies so scoring one condition cannot modify another condition's references.
 
@@ -1209,7 +1214,7 @@ The comparison declares the starting checkpoint and sampling budgets and varies 
 
 Structural memory fatigue is a decline in the incremental terminal utility of structural guidance relative to semantic retrieval as training and relation accumulation proceed. Measure both utility and its components: raw task success, full cost, and the clipped cost used by the declared reward. A zero net gain can hide offsetting rescues and harms. A negative net gain can also arise from additional cost without any lost successes. Paired transitions and cost differences identify which observed changes contribute to the average.
 
-The distinction matters during actor learning: successful execution with memory includes both actor capability and memory contribution. Actor progress can raise absolute success while memory's additional contribution declines. EvoCond learns adoption relative to semantic retrieval on the current actor and inventory, while relation feedback retains observational support. Structural guidance can therefore lose influence without deleting a capability needed by another task.
+The distinction matters during actor learning: successful execution with memory includes both actor capability and memory contribution. Actor progress can raise absolute success while memory's additional contribution declines. ArgTrace learns adoption relative to semantic retrieval on the current actor and inventory, while relation feedback retains observational support. Structural guidance can therefore lose influence without deleting a capability needed by another task.
 
 #### Fixed-Prefix Search and Adoption
 
@@ -1261,9 +1266,9 @@ Let $B_{ij}$ be structural-minus-semantic net utility. Compute these paired task
 | Interaction | $B_{11}-B_{10}-B_{01}+B_{00}$ |
 | Total change | $B_{11}-B_{00}$ |
 
-The first three effects sum to the total change. Further condition-erasure and budget controls locate the mechanism behind each effect. Repeat for each training seed and use `--panels` for the mean and sample standard deviation over training runs.
+The first three effects sum to the total change. Further condition-erasure and budget controls locate the mechanism behind each effect. Use `--panels` for the mean and sample standard deviation over training runs.
 
-The four-seed output retains absolute success, cost, clipped cost, and utility for every presentation arm. Each cell's `paired_success.structural_vs_semantic` contains the following observed transitions:
+The panel summary retains absolute success, cost, clipped cost, and utility for every presentation arm. Each cell's `paired_success.structural_vs_semantic` contains the following observed transitions:
 
 | Semantic result | Structural result | Count |
 |---|---|---|
@@ -1278,32 +1283,21 @@ The panel adds `opportunity_changes` for `actor_at_old_bank`, `actor_at_new_bank
 
 `receiver_transfer` reports relative-value changes, preference reversals, ties, and the measured loss from reusing a choice across actors. These measured-panel choices stay separate from the teacher's randomized training observations. The cold-start fallback logs `Structural memory is in a cold-start blind zone; fully reverting to native semantic reasoning.` and presents the semantic payload while retaining capabilities and relation events.
 
-This accounting locates a decline that comes from fewer rescue opportunities, changed guidance responses, or greater cost. It describes observed groups, whose membership can change with the actor. An empty opportunity group leaves the three opportunity/response terms undefined; observed total and cost changes remain available. Four-seed summaries retain `per_seed` values and `defined_seeds`, and publish a complete mean only when all four seeds define the term. The teacher continues to learn current relative utility from randomized presentation.
+This accounting locates a decline that comes from fewer rescue opportunities, changed guidance responses, or greater cost. It describes observed groups, whose membership can change with the actor. An empty opportunity group leaves the three opportunity/response terms undefined; observed total and cost changes remain available. The teacher continues to learn current relative utility from randomized presentation.
 
-Each cell's `benefit_components` accounts for the same full task set: `net_utility_lift = rescue_share - harm_share - cost_penalty`. The signed `cost_penalty` is the frozen reward coefficient times the alternative-minus-reference clipped cost; cost savings make it negative. Full costs remain in the outcome summaries. Optional adopted outcomes receive the same accounting against both semantic and structural execution. Four-seed summaries retain each component's per-seed mean and between-run variation. This separates fewer rescue opportunities, more guidance damage, and greater cost without changing the adoption target.
+Each cell's `benefit_components` accounts for the same full task set: `net_utility_lift = rescue_share - harm_share - cost_penalty`. The signed `cost_penalty` is the frozen reward coefficient times the alternative-minus-reference clipped cost; cost savings make it negative. Full costs remain in the outcome summaries. Optional adopted outcomes receive the same accounting against both semantic and structural execution.
 
-If an opportunity group is empty, its conditional rate is `null`. Four-seed summaries keep the full `per_seed` counts and `defined_seeds`; a conditional metric missing in any seed has no four-seed mean or standard deviation. Unconditional success lift and net utility retain all four seeds. Optional adopted outcomes add both `adopted_vs_semantic` and `adopted_vs_structural` transition reports.
+If an opportunity group is empty, its conditional rate is `null`. Report conditional metrics only where defined. Optional adopted outcomes add both `adopted_vs_semantic` and `adopted_vs_structural` transition reports.
 
 Paired transitions require both observed outcomes for the same task under the declared decoding and execution protocol. The single-branch randomized training trace estimates marginal contrasts and does not reconstruct a joint transition table. These conditional rates explain the evaluation; the adoption learner continues to optimize net utility over the complete question denominator.
 
-Populate `configs/fatigue.example.json` with actual checkpoint, bank, common-protocol, and cell-file SHA256 values. Set integer `questions` to the full scheduled probe count and `base_ids_sha256` to `control.dynamic.digest(sorted(scheduled_base_ids))`, derived from the frozen probe reference. Paths are relative to the manifest. Each cell file has the following fields. Replace `null` in `seed` with the integer for that run.
-
-```json
-{
-  "format": "evocond_fatigue_cell_v1",
-  "actor": "<ACTOR_SHA256>",
-  "bank": "<RELATION_BANK_SHA256>",
-  "seed": null,
-  "protocol_sha256": "<CANONICAL_PROTOCOL_SHA256>",
-  "records": []
-}
-```
+Populate `configs/fatigue.example.json` with the checkpoint, bank, common-protocol and cell-file SHA256 values. Set `questions` to the full scheduled probe count and `base_ids_sha256` to `control.dynamic.digest(sorted(scheduled_base_ids))`. Use paths relative to the manifest. Each exported cell must retain its complete run metadata and the `evocond_fatigue_cell_v1` format.
 
 `protocol_sha256` is `control.dynamic.digest(manifest["protocol"])`. Export one record per scheduled task with `base_id`, `semantic`, and `structural`. Each outcome has a Boolean `success` and measured `costs` with numeric `actor`, `tools`, and `retrieval` entries. Failed, timed-out, or missing answers remain explicit failed outcomes with their incurred costs. All four files must cover the predeclared reference, including failures; matching subsets cannot reduce the denominator. The importer rejects missing cells, unmatched tasks, repeated checkpoints, corrupt checksums, and nonfinite costs. UTF-8 files with or without a byte-order mark are accepted, while checksums identify the original file bytes.
 
 To measure adoption recovery, add `adopted` outcomes for every task in every cell and a `teacher_sha256` identifying that cell's frozen, current-basis teacher. The report gives adopted-minus-semantic and adopted-minus-structural utility independently of the fixed-structure decomposition. Record call changes alongside payload changes when testing whether recovered utility comes from actual execution decisions.
 
-The comparison targets the learning trajectory of the same actor family. [REM](https://arxiv.org/abs/2610.27377v1) studies in-loop recall and recipient capability; [Anti-Persistence](https://arxiv.org/abs/2610.27406v1) reconstructs temporary guidance from retained trajectories; [the continual-learning study](https://arxiv.org/abs/2610.25858v1) exposes interference under drifting workflows. [CMP](https://arxiv.org/abs/2610.02070v3) identifies query-level utility through randomized retrieval exposure, and [MemCoRL](https://aclanthology.org/2026.acl-long.1804.pdf) alternates retrieval and utilization training. EvoCond studies conditional tool relations whose adoption value changes as the same actor learns, using the crossed panel to distinguish opportunity changes, observed harms, and cost.
+The comparison targets the learning trajectory of the same actor family. [REM](https://arxiv.org/abs/2610.27377v1) studies in-loop recall and recipient capability; [Anti-Persistence](https://arxiv.org/abs/2610.27406v1) reconstructs temporary guidance from retained trajectories; [the continual-learning study](https://arxiv.org/abs/2610.25858v1) exposes interference under drifting workflows. [CMP](https://arxiv.org/abs/2610.02070v3) identifies query-level utility through randomized retrieval exposure, and [MemCoRL](https://aclanthology.org/2026.acl-long.1804.pdf) alternates retrieval and utilization training. ArgTrace studies conditional tool relations whose adoption value changes as the same actor learns, using the crossed panel to distinguish opportunity changes, observed harms, and cost.
 
 ## Acknowledgments
 

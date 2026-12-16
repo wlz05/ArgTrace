@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 import ray
 import json
@@ -1182,7 +1182,7 @@ class CentralizedToolActor:
             self.method_runtime = Runtime(config, dispatcher, probe_root=probe_root, operand_probe=operand,
                 source_manifest=source_manifest)
             if config['arm'] in ('searl', 'evocond') and (not self.use_graphrag or self.graphrag_engine is None):
-                raise ValueError("SEARL/EvoCond runtime requires the declared official GraphRAG; no silent fallback")
+                raise ValueError("SEARL/ArgTrace runtime requires the declared official GraphRAG; no silent fallback")
             self._runtime_sync_graph()
         print(f"Centralized tool actor initialized; tool timeout: {self.timeout} seconds, MCP version: {self.mcp_version}")
 

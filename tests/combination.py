@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-"Offline tests for EvoCond's SEARL-resource evaluation boundary."
+"Offline tests for ArgTrace's SEARL-resource evaluation boundary."
 from __future__ import annotations
 import json
 from pathlib import Path

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-'Offline, read-only EVOLT signals for EvoCond evidence-graph planning.'
+'Offline, read-only EVOLT signals for ArgTrace evidence-graph planning.'
 from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass

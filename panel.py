@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Run a frozen, paired CostBench panel with five separately hosted arms.'
 from __future__ import annotations
@@ -95,7 +95,7 @@ def server_args(arm: str, args: argparse.Namespace, trace: Path, allowance: floa
     relative_trace = trace.resolve().relative_to(PROJECT)
     command = [sys.executable, "-B", "serve.py", "--model", args.model, "--port", str(args.port), "--trace", relative_trace.as_posix()]
     if arm != "baseline":
-        command.extend(("--evocond", "--noaudit", "--levels", "filter" if arm == "filter" else "full"))
+        command.extend(("--argtrace", "--noaudit", "--levels", "filter" if arm == "filter" else "full"))
     if arm.startswith("joint_"):
         command.extend(("--memory", str(Path(args.memory).resolve()), "--memory-extra-cost", str(allowance), "--memory-backoff", "family" if arm == "joint_family" else "exact"))
     return command
@@ -219,7 +219,7 @@ def main() -> None:
     state = protocol(args)
     root = Path(args.output).resolve()
     if not root.is_relative_to(PROJECT):
-        raise ValueError("--output must be inside the EvoCond project so the trace stays relative")
+        raise ValueError("--output must be inside the ArgTrace project so the trace stays relative")
     total = len(state["indices"]) * len(args.arms) * len(args.modes)
     print(json.dumps({"output": str(root), "queries": len(state["indices"]), "arms": args.arms, "modes": args.modes, "episodes": total, "sample_sha256": state["sample_sha256"], "memory_sha256": state["memory_sha256"], "run": args.run}, ensure_ascii=False))
     if not args.run:

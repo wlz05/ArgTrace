@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-'Read-only, keyed comparison of EVOLT and EvoCond SEARL-resource outputs.'
+'Read-only, keyed comparison of EVOLT and ArgTrace SEARL-resource outputs.'
 from __future__ import annotations
 import argparse
 import json
@@ -28,7 +28,7 @@ def compare(data: Path, name: str, split: str, evolt: Path, evocond: Path) -> di
     if left.keys() != right.keys() or not left.keys() <= reference.keys():
         raise ValueError("The two arms must contain exactly the same recognized sample keys")
     source_hash = digest(data)
-    for method, values in (("EVOLT", left), ("EvoCond", right)):
+    for method, values in (("EVOLT", left), ("ArgTrace", right)):
         for row in values.values():
             protocol = row.get("protocol")
             if not isinstance(protocol, dict) or protocol.get("data_sha256") != source_hash or protocol.get("dataset") != name or protocol.get("split") != split:
@@ -44,8 +44,8 @@ def compare(data: Path, name: str, split: str, evolt: Path, evocond: Path) -> di
         right_values = {row["protocol"].get(counterpart) for row in right.values()}
         if len(left_values) != 1 or None in left_values or left_values != right_values:
             raise ValueError(f"Paired inference protocol mismatch: {field}")
-    counts = {"EVOLT": 0, "EvoCond": 0, "evocond_only": 0, "evolt_only": 0, "both": 0, "neither": 0}
-    tools = {"EVOLT": 0, "EvoCond": 0}
+    counts = {"EVOLT": 0, "ArgTrace": 0, "evocond_only": 0, "evolt_only": 0, "both": 0, "neither": 0}
+    tools = {"EVOLT": 0, "ArgTrace": 0}
     for key in sorted(left):
         a, b = left[key], right[key]
         expected = reference[key].answer
@@ -53,18 +53,18 @@ def compare(data: Path, name: str, split: str, evolt: Path, evocond: Path) -> di
         a_ok = bool(a_final) and local_correct(a_final, expected)
         b_ok = bool(b_final) and local_correct(b_final, expected)
         counts["EVOLT"] += int(a_ok)
-        counts["EvoCond"] += int(b_ok)
+        counts["ArgTrace"] += int(b_ok)
         counts["both" if a_ok and b_ok else "evocond_only" if b_ok else "evolt_only" if a_ok else "neither"] += 1
         tools["EVOLT"] += len(re.findall(r"<tool_call>.*?</tool_call>", a["output"], flags=re.DOTALL | re.IGNORECASE))
-        tools["EvoCond"] += len(re.findall(r"<tool_call>.*?</tool_call>", b["output"], flags=re.DOTALL | re.IGNORECASE))
+        tools["ArgTrace"] += len(re.findall(r"<tool_call>.*?</tool_call>", b["output"], flags=re.DOTALL | re.IGNORECASE))
     return {"n": len(left), "correct_local": counts, "tool_calls": tools, "score_warning": "Local deterministic paired diagnostic, not SEARL Qwen3-32B judged pass@1. Same dataset/model config is necessary but prompt and controller differences remain."}
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare existing EVOLT/EvoCond predictions without inference")
+    parser = argparse.ArgumentParser(description="Compare existing EVOLT/ArgTrace predictions without inference")
     parser.add_argument("--data", required=True)
     parser.add_argument("--name", required=True, choices=NAMES)
     parser.add_argument("--split", default="test", choices=("valid", "test"))
     parser.add_argument("--evolt", required=True)
-    parser.add_argument("--evocond", required=True)
+    parser.add_argument("--argtrace", "--evocond", dest="evocond", required=True)
     args = parser.parse_args()
     print(json.dumps(compare(Path(args.data), args.name, args.split, Path(args.evolt), Path(args.evocond)), ensure_ascii=True, indent=2))
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Paired validation of three separately trained Qwen LoRA adapters.'
 from __future__ import annotations
@@ -29,7 +29,7 @@ def protocol(args: argparse.Namespace) -> tuple[Path, Path, dict]:
     state_root = Path(args.state_root).resolve(strict=True)
     output = Path(args.output).resolve()
     if not output.is_relative_to(PROJECT) or output == PROJECT or not 1 <= args.port <= 65535:
-        raise ValueError("Use a dedicated validation output inside EvoCond")
+        raise ValueError("Use a dedicated validation output inside ArgTrace")
     manifest = json.loads((train_root / "protocol.json").read_text(encoding="utf-8"))
     state = json.loads((state_root / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("format") != "evocond_three_arm_qlora_v1" or manifest.get("arms") != list(ARMS):
@@ -105,7 +105,7 @@ def evaluate(args: argparse.Namespace, output: Path, state_root: Path, frozen: d
         command = [sys.executable, "-B", "serve.py", "--model", args.model, "--adapter", str(adapter),
                    "--port", str(args.port), "--trace", (output / "events" / f"{arm}.jsonl").relative_to(PROJECT).as_posix()]
         if arm != "searl_adapted":
-            command += ["--evocond", "--noaudit", "--levels", "full"]
+            command += ["--argtrace", "--noaudit", "--levels", "full"]
         if arm == "teacher_dual":
             command += ["--state-controller", str(state_root / 'controller.json'), "--state-policy", "learned"]
         expected = {"status": "ok", "adapter_sha256": frozen["adapter_sha256"][arm],

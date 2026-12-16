@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-'Paired SEARL-resource evaluation of EvoCond, without modifying EVOLT.'
+'Paired SEARL-resource evaluation of ArgTrace, without modifying EVOLT.'
 from __future__ import annotations
 import argparse
 import csv
@@ -276,7 +276,7 @@ def main() -> None:
         reasons = [memory.rank(record.question, ("python", "search"))[1] for record in selected]
         memory_ready = sum(reason == "frozen_memory_prior" for reason in reasons)
         if args.run and not memory_ready:
-            raise ValueError("Frozen EVOLT memory cannot rank either tool on any selected sample; joint would collapse to EvoCond-only")
+            raise ValueError("Frozen EVOLT memory cannot rank either tool on any selected sample; joint would collapse to ArgTrace-only")
     protocol = {"dataset": args.name, "split": args.split, "data_sha256": digest(data_path), "model_config_sha256": digest(config_path), "memory_sha256": digest(memory_path) if memory_path else None, "offset": args.offset, "limit": args.limit, "tokens": args.tokens, "rounds": args.rounds, "search_url": args.search_url, "sandbox_url": args.sandbox_url, "score": "local_diagnostic_not_searl_judge"}
     preview = {"samples": len(selected), "first_key": selected[0].key, "last_key": selected[-1].key, "arms": arms, "memory_tasks": len(memory.bridge.tasks) if memory else None, "memory_tools": sorted(memory.bridge.by_name) if memory else None, "memory_ready_samples": memory_ready, "protocol": protocol}
     print(json.dumps(preview, ensure_ascii=True, indent=2))

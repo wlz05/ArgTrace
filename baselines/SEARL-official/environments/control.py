@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Thread-safe Android emulator pool with Redis coordination.\n\n*   Action whitelist + sanitize_action() to reject illegal fields (e.g. x2/y2).\n*   Health-check of running emulators via adb.\n*   Automatic port recycling on failures and zombie reclaim.\n*   Ready to be imported from FastAPI server.\n'
 from __future__ import annotations

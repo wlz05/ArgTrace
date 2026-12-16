@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 '\nAndroidEnv\n==========\n\nA lightweight Android GUI RL environment that talks to a remote emulator\nvia REST (`/reset`, `/step`, `/close`) and evaluates rewards with an LLM.\n\nKey features\n------------\n* Multimodal observation: <image> + task instruction + formatting guide.\n* Single-step and episode-level rewards provided by `RewardEvaluator`\n  (PRM = process reward, ORM = outcome reward).\n* Self-logging of screenshots / metadata for offline inspection.\n\n'
 from __future__ import annotations

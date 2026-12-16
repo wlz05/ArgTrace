@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Source packages must be portable, complete and non-destructive.'
 from hashlib import sha256
@@ -15,7 +15,7 @@ class PackageTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
     def archive(self, values=None, *, extra=None, duplicates=False):
-        values = {'EvoCond/main.py': b'VALUE = 1\n'} if values is None else values
+        values = {'ArgTrace/main.py': b'VALUE = 1\n'} if values is None else values
         manifest = dict(format='evocond_source_package_v1', gpu_verified=False,
                         files={name: sha256(content).hexdigest() for name, content in values.items()})
         path = self.root/'source.zip'
@@ -26,14 +26,14 @@ class PackageTests(unittest.TestCase):
             if extra is not None:
                 bundle.writestr(*extra)
             if duplicates:
-                bundle.writestr('evocond/MAIN.py', b'VALUE = 1\n')
+                bundle.writestr('argtrace/MAIN.py', b'VALUE = 1\n')
         return path
     def test_verify_then_unpack_into_new_directory(self):
         path, output = self.archive(), self.root/'new'
         self.assertFalse(reproduce.unpack(path, output)['extracted'])
         self.assertFalse(output.exists())
         self.assertTrue(reproduce.unpack(path, output, True)['extracted'])
-        self.assertEqual((output/'EvoCond/main.py').read_text(), 'VALUE = 1\n')
+        self.assertEqual((output/'ArgTrace/main.py').read_text(), 'VALUE = 1\n')
         with self.assertRaises(FileExistsError):
             reproduce.unpack(path, output, True)
     def test_unlisted_content_and_portable_collisions_are_refused(self):
@@ -41,21 +41,21 @@ class PackageTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 reproduce.verify(self.archive(**options))
     def test_invalid_python_or_shell_format_is_refused(self):
-        for values in ({'EvoCond/old_name.py': b'pass'}, {'EvoCond/main.py': b'if'},
+        for values in ({'ArgTrace/old_name.py': b'pass'}, {'ArgTrace/main.py': b'if'},
                        {'official_overlay/main.sh': b'echo ok\r\n'}):
             with self.subTest(values=values), self.assertRaises((ValueError, SyntaxError)):
                 reproduce.verify(self.archive(values))
     def test_path_escape_and_symlink_are_refused(self):
         for name in (
             '../outside.py',
-            'EvoCond//main.py',
+            'ArgTrace//main.py',
             PureWindowsPath('C:', '/', 'main.py').as_posix(),
-            'EvoCond\\main.py',
+            'ArgTrace\\main.py',
         ):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 reproduce.verify(self.archive({name: b'pass'}))
         path = self.archive()
-        link = ZipInfo('EvoCond/link.py')
+        link = ZipInfo('ArgTrace/link.py')
         link.create_system = 3
         link.external_attr = (0o120777 << 16)
         with ZipFile(path, 'a') as bundle:

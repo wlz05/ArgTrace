@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 # Copyright (c) 2012 Tim Henderson and Stephen Johnson.
 # Copyright (c) 2015 Gustavo Sousa.

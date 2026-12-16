@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Single-GPU, train-only LoRA outcome policy update from verified rollouts.'
 from __future__ import annotations
@@ -148,7 +148,7 @@ def main() -> None:
     target = Path(args.output).resolve()
     project = Path(__file__).resolve().parent
     if not target.is_relative_to(project) or target == project:
-        raise ValueError("Output must be a new directory inside EvoCond")
+        raise ValueError("Output must be a new directory inside ArgTrace")
     print(json.dumps({"target": str(target), "protocol": protocol, "run": args.run}, ensure_ascii=False), flush=True)
     if not args.run:
         print("Read-only policy update preflight; no Qwen weights changed.")

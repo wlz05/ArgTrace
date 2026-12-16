@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Schema-grounded subgoals and a trainable, state-conditioned dual-view ranker.'
 from __future__ import annotations
@@ -237,7 +237,7 @@ def planning_note(path: list[str], price: float, state: dict, nodes: dict[str, d
     graph = subgoals(path, state, nodes)
     scope = "GG changed goal; old derived choices are invalid" if state["changed"] else "current task"
     continuity = f" Reuse unchanged time {state['stable_time']} only." if state["stable_time"] else ""
-    note = (f"EvoCond schema-grounded subgoals for {scope}. "
+    note = (f"ArgTrace schema-grounded subgoals for {scope}. "
             f"Current observed/inferable types: {', '.join(state['facts'])}. "
             f"Suggested remaining type-feasible route: {' -> '.join(path)}; tool cost {price:g}. "
             + continuity + " Check latest user constraints and actual object IDs at every step; "
@@ -261,7 +261,7 @@ def _rank_paths(paths: list[list[str]], state: dict, nodes: dict[str, dict], mod
         candidates.append({"path": path, "score": sum(values)/len(values), "cost": price, "views": evidence})
     return candidates
 def _experimental_intervene(messages: list[dict], tools: list[dict], model: dict, policy: str, experiment: str) -> tuple[list[dict], list[dict], dict]:
-    # Match serve.py's original EvoCond full/noaudit, planning enabled, no memory. A cost-only.
+    # Match serve.py's original ArgTrace full/noaudit, planning enabled, no memory. A cost-only.
     base_messages, base_tools, base_event = guard.intervene(
         messages, tools, False, "full", True, None, 0.0, "exact")
     event = {"action": "state_experiment", "experiment": experiment, "policy": policy,
@@ -314,7 +314,7 @@ def _experimental_intervene(messages: list[dict], tools: list[dict], model: dict
         event.update(reason="controller_error", controller_error={"type": type(error).__name__, "message": str(error)[:160]})
         return base_messages, base_tools, event
 def intervene(messages: list[dict], tools: list[dict], model: dict, policy: str = "learned", *, experiment: str = "legacy") -> tuple[list[dict], list[dict], dict]:
-    'Legacy by default; explicit ablations compare payloads with original EvoCond.'
+    'Legacy by default; explicit ablations compare payloads with original ArgTrace.'
     if policy not in {"fixed", "learned"}:
         raise ValueError("Unknown state-controller policy")
     if experiment not in EXPERIMENTS:

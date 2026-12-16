@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
-"EvoCond's evidence-aware controller for the SEARL/EVOLT tool protocol."
+"ArgTrace's evidence-aware controller for the SEARL/EVOLT tool protocol."
 from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
@@ -105,13 +105,13 @@ class Controller:
         if user_count > 1 and not replies:
             # A newer user request invalidates prior derived evidence. The runner retains the conversation.
             scale, action, reason = "gg", "replan", "user_goal_version_changed"
-            note = "EvoCond GG: the latest user request supersedes earlier tool-derived claims. Replan from the latest request; reuse only explicitly unchanged, independently supported facts."
+            note = "ArgTrace GG: the latest user request supersedes earlier tool-derived claims. Replan from the latest request; reuse only explicitly unchanged, independently supported facts."
         elif failures >= 2:
             scale, action, reason = "gl", "replan", "repeated_tool_failure"
-            note = "EvoCond GL: repeated tool failures. Change the subtask route or answer from verified current evidence; do not repeat identical failing calls."
+            note = "ArgTrace GL: repeated tool failures. Change the subtask route or answer from verified current evidence; do not repeat identical failing calls."
         elif failures:
             scale, action, reason = "ll", "repair", "tool_failure"
-            note = "EvoCond LL: inspect the failed call and repair its arguments, or choose another useful tool. Never invent a successful result."
+            note = "ArgTrace LL: inspect the failed call and repair its arguments, or choose another useful tool. Never invent a successful result."
         else:
             scale, action, reason = "ll", "continue", "no_contract_violation"
             note = "Use only current-request tool observations as evidence. A tool response proves execution, not final-answer correctness."

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Evaluate the opt-in value audit on the old development validation split.'
 from __future__ import annotations
@@ -34,7 +34,7 @@ def source_protocol(args):
     root = Path(args.root).resolve()
     source = Path(args.source).resolve()
     if root == source or not root.is_relative_to(PROJECT) or not source.is_relative_to(PROJECT):
-        raise ValueError("Source and output must be distinct directories inside EvoCond")
+        raise ValueError("Source and output must be distinct directories inside ArgTrace")
     manifest_path = source / "manifest.json"
     report_path = source / "validation_report.json"
     controller_path = source / 'controller.json'

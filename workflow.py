@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Frozen state-controller workflow. Default/status are read-only.'
 from __future__ import annotations
@@ -73,7 +73,7 @@ def fresh_sample(queries, excluded, size, seed):
 def make_manifest(args):
     root = Path(args.root).resolve()
     if root == PROJECT or not root.is_relative_to(PROJECT):
-        raise ValueError("Output must be a dedicated directory within EvoCond")
+        raise ValueError("Output must be a dedicated directory within ArgTrace")
     if args.test_size < 2 or args.tokens < 1 or args.refinement < 0 or not 1 <= args.port <= 65535:
         raise ValueError("Invalid sample or inference budget")
     previous = Path(args.previous) / "manifest.json"

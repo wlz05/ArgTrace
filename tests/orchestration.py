@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 from __future__ import annotations
 from argparse import Namespace
@@ -15,8 +15,8 @@ class ThreeArmWorkflowTests(unittest.TestCase):
         searl = arm_server("searl_adapted", args, state, trace)
         evocond = arm_server("evocond", args, state, trace)
         teacher = arm_server("teacher_dual", args, state, trace)
-        self.assertNotIn("--evocond", searl)
-        self.assertIn("--evocond", evocond)
+        self.assertNotIn("--argtrace", searl)
+        self.assertIn("--argtrace", evocond)
         self.assertNotIn("--state-controller", evocond)
         self.assertIn("--state-controller", teacher)
         self.assertIn("--trace-context", searl)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 from __future__ import annotations
 import argparse
@@ -66,7 +66,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--model", default="assets/model")
     parser.add_argument("--adapter", help="Optional separately trained Qwen LoRA adapter")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--evocond", action="store_true")
+    parser.add_argument("--argtrace", "--evocond", dest="evocond", action="store_true")
     parser.add_argument("--noaudit", action="store_true")
     parser.add_argument("--noplan", action="store_true")
     parser.add_argument("--levels", choices=("filter", "ll", "llgl", "full"), default="full")
@@ -88,7 +88,7 @@ def check_state_experiment(args: argparse.Namespace) -> None:
     if args.state_experiment == "legacy":
         return
     if not args.state_controller or not args.evocond or not args.noaudit or args.noplan or args.levels != "full":
-        raise ValueError("State experiments require --state-controller --evocond --noaudit --levels full with planning")
+        raise ValueError("State experiments require --state-controller --argtrace --noaudit --levels full with planning")
     if args.gate or args.memory or args.state_value_audit or args.training_temperature:
         raise ValueError("Prompt/ranking ablations cannot mix memory, old gates, value audit or rollout sampling")
 def experiment_source_hashes() -> dict[str, str]:
@@ -131,7 +131,7 @@ def main() -> None:
         raise ValueError("Value audit requires a frozen state controller")
     if args.memory:
         if not args.evocond or args.levels != "full":
-            raise ValueError("Frozen memory is only supported by --evocond --levels full")
+            raise ValueError("Frozen memory is only supported by --argtrace --levels full")
         path = Path(args.memory).resolve(strict=True)
         raw = path.read_bytes()
         snapshot = json.loads(raw)
@@ -143,7 +143,7 @@ def main() -> None:
         memory_hash = sha256(raw).hexdigest()
     if args.gate:
         if memory is None or not args.noaudit or args.noplan or args.levels != "full" or args.memory_backoff != "family" or args.memory_extra_cost != 0.5:
-            raise ValueError("Task gate requires --evocond --noaudit --levels full --memory ... --memory-backoff family --memory-extra-cost 0.5")
+            raise ValueError("Task gate requires --argtrace --noaudit --levels full --memory ... --memory-backoff family --memory-extra-cost 0.5")
         raw = Path(args.gate).read_bytes()
         gate = json.loads(raw)
         validate_model(gate)
@@ -256,7 +256,7 @@ def main() -> None:
             review, _, _, _, _ = infer([*original, {"role": "system", "content": REVIEW}], [], min(maximum, 768), 0.0)
             review = review.strip()[:4000]
             event = {**event, "review": review}
-            messages = [*messages, {"role": "system", "content": f"EvoCond isolated challenger report: {review} Use it as advisory evidence, verify it against the original observations, and make at most one valid tool call."}]
+            messages = [*messages, {"role": "system", "content": f"ArgTrace isolated challenger report: {review} Use it as advisory evidence, verify it against the original observations, and make at most one valid tool call."}]
         if event is not None:
             if gate_event is not None:
                 event = {**event, "task_gate": gate_event}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Collect paired CostBench policy rollouts, then train three separate Qwen adapters.'
 from __future__ import annotations
@@ -30,7 +30,7 @@ def frozen(args: argparse.Namespace) -> tuple[Path, Path, dict]:
     import math
     root, state_root = Path(args.root).resolve(), Path(args.state_root).resolve(strict=True)
     if root == PROJECT or not root.is_relative_to(PROJECT) or root == state_root or not state_root.is_relative_to(PROJECT):
-        raise ValueError("Use distinct, dedicated output and state directories inside EvoCond")
+        raise ValueError("Use distinct, dedicated output and state directories inside ArgTrace")
     if args.rollouts < 2 or args.rollouts > 8 or not math.isfinite(args.temperature) or not 0 < args.temperature <= 2 or not 1 <= args.port <= 65535:
         raise ValueError("Invalid collection budget")
     old_path = state_root / "manifest.json"
@@ -111,7 +111,7 @@ def arm_server(arm: str, args: argparse.Namespace, state_root: Path, trace: Path
                "--trace", trace.relative_to(PROJECT).as_posix(), "--trace-context",
                "--training-temperature", str(args.temperature)]
     if arm != "searl_adapted":
-        command += ["--evocond", "--noaudit", "--levels", "full"]
+        command += ["--argtrace", "--noaudit", "--levels", "full"]
     if arm == "teacher_dual":
         command += ["--state-controller", str(state_root / 'controller.json'), "--state-policy", "learned"]
     return command

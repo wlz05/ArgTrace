@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Build a source-only reviewed overlay; never include models or experiment runs.'
 import argparse
@@ -11,8 +11,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from overlay import safe_path
 PIN = "b535d6199602bd9d747fc260bd29c77764799358"
 def build(workspace, output):
-    official = workspace / "EvoCond/EvoCond/baselines/SEARL-official"
-    method = workspace / "EvoCond/EvoCond"
+    official = workspace / "ArgTrace/ArgTrace/baselines/SEARL-official"
+    method = workspace / "ArgTrace/ArgTrace"
     prefix = ["git", "-c", 'core.autocrlf=false', "-c", f"safe.directory={official.as_posix()}", "-C", str(official)]
     def git(*args):
         return subprocess.check_output(prefix+list(args))
@@ -52,10 +52,10 @@ def build(workspace, output):
                 not any(part.startswith("tmp") for part in rel.parts[:-1])):
             if source.is_symlink():
                 raise ValueError("No source symlinks in package")
-            entries["EvoCond/"+rel.as_posix()] = source.read_bytes()
-    entries["docs/EvoCond_Procedure.md"] = (workspace / "EvoCond/procedure/EvoCond_Procedure.md").read_bytes()
-    entries["docs/EvoCond.md"] = (workspace / "EvoCond/writing/EvoCond.md").read_bytes()
-    for source in sorted((workspace/'EvoCond/procedure').glob('implementation-*.md')):
+            entries["ArgTrace/"+rel.as_posix()] = source.read_bytes()
+    entries["docs/ArgTrace_Procedure.md"] = (workspace / "ArgTrace/procedure/ArgTrace_Procedure.md").read_bytes()
+    entries["docs/ArgTrace.md"] = (workspace / "ArgTrace/writing/ArgTrace.md").read_bytes()
+    for source in sorted((workspace/'ArgTrace/procedure').glob('implementation-*.md')):
         entries['docs/'+source.name] = source.read_bytes()
     entries["official_overlay/manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True).encode()
     inventory = {name: sha256(data).hexdigest() for name, data in entries.items()}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# EvoCond: Preserving Conditional Tool Relations for Co-Evolving Language Agents
+# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
 
 'Strictly recognize a successful isolated MCP creation response.\n\nUnknown wrappers, free-form success text, and partial successes fail closed.\n'
 from __future__ import annotations
