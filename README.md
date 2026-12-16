@@ -4,7 +4,7 @@
 
 The [identification study](#identifying-a-source-across-questions) holds the tool list in semantic order. It changes which argument references the actor sees. The original ordering study measures **structural memory fatigue**, the decline in the incremental benefit of tool ordering as the actor improves. Each study has its own checkpoints and evaluation protocol.
 
-The original ordering study specifies **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch** and training seeds **42, 52, 3047, and 3407**.
+The training configuration uses **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch**.
 
 ## Identifying a source across questions
 
@@ -253,18 +253,18 @@ This diagnostic fits the four rules to successful validation traces and scores t
 
 ### Measure end-to-end task success
 
-After [installation](#installation) and [data preparation](#data-preparation), train once per seed. For seed 42 the run root is `runs/reproduction/identification/identification/seed42`.
+After [installation](#installation) and [data preparation](#data-preparation), train once per seed. For single-seed examples, set `seed` to the chosen integer.
 
 ```bash
 for stage in configs prepare train; do
-  python -B run.py "$stage" --suite identification --seeds 42 --run || exit 1
+  python -B run.py "$stage" --suite identification --seeds "$seed" --run || exit 1
 done
 ```
 
 Use the final scheduled checkpoint. Withhold hints, seal the test cases and complete the substitution replay for this checkpoint. Set `cases` to that manifest and `test_source_attempt` to the completed replay directory. Deploy each readout on the full split.
 
 ```bash
-run_root=runs/reproduction/identification/identification/seed42
+run_root=runs/reproduction/identification/identification/seed${seed:?set seed}
 for arm in gated separation joint stable; do
   python -B experiment.py evaluate --root "$run_root" --arm teacher --resume "$checkpoint" \
     --split test --allow-test --operand-probe deployed --source-probe "$cases" \
@@ -282,7 +282,7 @@ python -B binding.py identifyfinal --input "$gated_attempt" --against "$separati
 
 Read `task_success` on the full split first. The `effects` section tracks changes in source decisions, actual argument use and paired task outcomes. The `complementary_stable` and `complementary_fragile` groups isolate unique sources recovered entirely from ambiguous observations. The `unmatched` group isolates violations of the copy rule. Compare coverage alongside wrong choices to distinguish corrections from withdrawals.
 
-Use the full test split for the main effect, including questions without hints and parsing failures. [Paired summaries](report.py) match question hashes and sample indices, average attempts within each question and bootstrap whole questions for a 95% percentile interval (2,000 resamples, seed 42 by default). Report training-seed variation separately. Questions with changed fixed-prefix choices form a secondary diagnostic.
+Use the full test split for the main effect, including questions without hints and parsing failures. [Paired summaries](report.py) match question hashes and sample indices, average attempts within each question and bootstrap whole questions for a 95% percentile interval (2,000 resamples). Report training-seed variation separately. Questions with changed fixed-prefix choices form a secondary diagnostic.
 
 ## Dataflow Memory
 
@@ -320,8 +320,8 @@ Choose one paired `dataflow` checkpoint for a seed using the ordinary validation
 
 ```bash
 for mode in withheld confirmed deployed; do
-  python -B experiment.py evaluate --root runs/study/dataflow/dataflow/seed42 \
-    --arm teacher --resume runs/study/dataflow/dataflow/seed42/teacher/checkpoints/global_step_10 \
+  python -B experiment.py evaluate --root runs/study/dataflow/dataflow/seed${seed:?set seed} \
+    --arm teacher --resume runs/study/dataflow/dataflow/seed${seed:?set seed}/teacher/checkpoints/global_step_10 \
     --split validation --operand-probe "$mode" --run || break
 done
 ```
@@ -444,11 +444,11 @@ The `witnesses` suite trains one shared actor per seed from the configured initi
 
 ```bash
 for stage in configs prepare train; do
-  python -B run.py "$stage" --suite witnesses --seeds 42 --run || break
+  python -B run.py "$stage" --suite witnesses --seeds "$seed" --run || break
 done
 ```
 
-Use the final scheduled checkpoint from `runs/reproduction/witnesses/witnesses/seed42` for both deployments. With that checkpoint, collect hints-withheld test traces, mine and seal cases, then complete the hints-withheld substitution with `--source-choices`. All test commands use `--split test --allow-test`. These replays establish which slots are sensitive and record the frozen prefixes for comparing the learned banks.
+Use the final scheduled checkpoint from `runs/reproduction/witnesses/witnesses/seed<seed>` for both deployments. With that checkpoint, collect hints-withheld test traces, mine and seal cases, then complete the hints-withheld substitution with `--source-choices`. All test commands use `--split test --allow-test`. These replays establish which slots are sensitive and record the frozen prefixes for comparing the learned banks.
 
 ```bash
 for arm in alias separated; do
@@ -828,7 +828,7 @@ python convert.py --manifest assets/deployment/datasets.json --output assets/spl
 
 ### Partitions
 
-Tool-star supplies the 10,000-question RL training pool. Final evaluation uses the fixed ARPO benchmark test partitions. The table lists the processed files assigned by the released SEARL launcher. [SEARL launcher](https://github.com/circles-post/SEARL/blob/main/main_searl.sh) · [ARPO benchmark protocol](https://arxiv.org/html/2507.19849v1)
+Tool-star supplies the 10,000-question RL training pool. Final evaluation uses the fixed ARPO benchmark test partitions. The table lists the processed data used in the experiment. [ARPO benchmark protocol](https://arxiv.org/html/2507.19849v1)
 
 | Role | Released source | Local experiment artifact |
 |---|---|---|
@@ -928,7 +928,7 @@ An error while finalizing an episode, or an I/O failure while publishing a phase
 
 ## Reproducibility
 
-`configs/contextual.json` specifies the eight-GPU experiment. `run.py` generates configurations for seeds **42, 52, 3047, 3407**, holding dataset partitions fixed. Every condition starts from the same initial Qwen3-4B checkpoint with an empty generated-tool inventory and the same built-in Python and search tools. Source, weights, data, deployment receipt, initialization stage, and execution settings are frozen before training.
+`configs/contextual.json` specifies the eight-GPU experiment. `run.py` generates configurations for four training runs, holding dataset partitions fixed. Every condition starts from the same initial Qwen3-4B checkpoint with an empty generated-tool inventory and the same built-in Python and search tools. Source, weights, data, deployment receipt, initialization stage, and execution settings are frozen before training.
 
 To start from a supervised fine-tuning checkpoint, set `initialization.stage` to `coldstart`, record the supplied checkpoint in `initialization.source`, and set `model` to that Qwen3-4B checkpoint in every condition. The starter configuration also supports a declared `pretrained` comparison. Model architecture and weight fingerprints identify the common starting actor.
 
@@ -946,8 +946,8 @@ Inspect a measured update using its exact frozen protocol and phase report:
 
 ```bash
 python calibrate.py \
-  --config runs/reproduction/main/evocond/seed42/protocol.json \
-  --phase runs/reproduction/main/evocond/seed42/teacher/runtime/phases/phase0.json
+  --config runs/reproduction/main/evocond/seed${seed:?set seed}/protocol.json \
+  --phase runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/runtime/phases/phase0.json
 ```
 
 For a raw configuration, supply the prepared training count to resolve the same schedule. Add `--simulate` for the independent synthetic scenarios:
@@ -975,7 +975,7 @@ python run.py train --suite main --run
 python run.py status --suite main
 ```
 
-These commands train each condition and seed sequentially on the same eight GPUs. `--conditions evocond --seeds 42` selects one job. Without `--run`, configuration and training commands print their plans. A shared GPU lock prevents a second condition from starting on the same allocation.
+These commands train each condition and seed sequentially on the same eight GPUs. `--conditions evocond --seeds "$seed"` selects one job. Without `--run`, configuration and training commands print their plans. A shared GPU lock prevents a second condition from starting on the same allocation.
 
 Repeat the same `configs` or `prepare` command after an interrupted preparation. Matching complete artifacts are reused and missing configurations are filled in; differing artifacts stop preparation. A missing runtime configuration inside an arm that already contains execution state requires recovery of that original configuration before launch.
 
@@ -1010,19 +1010,15 @@ Each training ablation restarts from the common actor checkpoint and its own emp
 Each contextual training phase records the inventory used for retrieval, the pending publication inventory, and a randomized estimate of nonsemantic tool-list value relative to the semantic list. The estimate includes all preselected base questions and separates terminal success lift, clipped cost lift, and net utility. It uses the logged probabilities with a fixed reward midpoint, adding no reward head or adoption threshold.
 
 ```bash
-python fatigue.py --root runs/reproduction/main/evocond/seed42/teacher/runtime \
+python fatigue.py --root runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/runtime \
   --output outputs/memoryvalue.json
-python fatigue.py --panel assets/deployment/fatigue/seed42/panel.json \
-  --output outputs/fatigue42.json
-python fatigue.py --panels \
-  assets/deployment/fatigue/seed42/panel.json \
-  assets/deployment/fatigue/seed52/panel.json \
-  assets/deployment/fatigue/seed3047/panel.json \
-  assets/deployment/fatigue/seed3407/panel.json \
+python fatigue.py --panel assets/deployment/fatigue/seed${seed:?set seed}/panel.json \
+  --output outputs/fatigue.json
+python fatigue.py --panels "${panels[@]}" \
   --output outputs/fatiguesummary.json
 ```
 
-The trace command summarizes completed training windows. The panel commands analyze exported frozen evaluations with old/new actors crossed with old/new relation banks, using common tasks, capabilities, budgets, and a fixed structural presentation rule. They separate actor, relation-bank, and interaction effects; optional adopted outcomes measure the current teacher's recovery separately. Four-seed aggregation uses independent training runs as its uncertainty unit. Populate `configs/fatigue.example.json` with the SHA-256 values for the actor checkpoints, relation banks, common protocol, and measured cell files. The existing DR teacher and deployment rule govern training; diagnostic outputs do not change the policy.
+The trace command summarizes completed training windows. Set `panels` to a Bash array of exported panel paths, one per seed. The panel commands analyze exported frozen evaluations with old/new actors crossed with old/new relation banks, using common tasks, capabilities, budgets, and a fixed structural presentation rule. They separate actor, relation-bank, and interaction effects; optional adopted outcomes measure the current teacher's recovery separately. Four-seed aggregation uses independent training runs as its uncertainty unit. Populate `configs/fatigue.example.json` with the SHA-256 values for the actor checkpoints, relation banks, common protocol, and measured cell files. The existing DR teacher and deployment rule govern training; diagnostic outputs do not change the policy.
 
 Each panel cell reports `paired_success`: observed rescues, harms, unchanged successes, and unchanged failures. Conditional rescue and harm rates retain their opportunity counts. The panel also reports `clipped_cost_lift`, making the net-utility change traceable to success changes and the exact cost scale used by the reward.
 
@@ -1032,24 +1028,24 @@ For each fixed bank, `receiver_transfer` compares the old and new actors on the 
 
 ### Validation and Checkpoint Selection
 
-Training begins with validation, following the [released SEARL entry](https://github.com/circles-post/SEARL/blob/main/main_searl.sh). Its defaults validate every five collection steps and set `save_freq=0`. The eight-GPU recipe in this repository sets both `validation_freq` and `save_freq` to two collection batches, matching its actor-memory barriers. Validation runs through the native reward path; candidate checkpoints retain the paired actor and memory snapshot used for that validation.
+Training begins with validation. The eight-GPU recipe validates and saves every two collection batches at the actor-memory barriers. Validation runs through the native reward path; candidate checkpoints retain the paired actor and memory snapshot used for that validation.
 
 ```bash
-python run.py evaluate --suite main --conditions evocond --seeds 42 \
-  --resume runs/reproduction/main/evocond/seed42/teacher/checkpoints/global_step_27 \
+python run.py evaluate --suite main --conditions evocond --seeds "$seed" \
+  --resume runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/checkpoints/global_step_27 \
   --split validation --run
 ```
 
 For each condition and seed, choose the saved candidate with the highest declared validation score on the fixed validation partition. Native `val-core` metrics use `acc` when available and `reward` otherwise; keep the scoring route and aggregate selection metric the same across conditions. Record the selected paired checkpoint in `configs/checkpoints.example.json` or a study-specific map with the same schema. The runner uses that explicit selection. `global_step_27` is a checkpoint-path example for a 10,000-question schedule; replace it with the selected saved step reported by `status`.
 
-The checkpoint map restored by [source.py](source.py) at `configs/checkpoints.example.json` contains the three main conditions for seed 42. Use `--seeds 42` with that map, or extend it to the exact selected seed/condition grid. Judge and result manifest paths are relative to the manifest file, not the shell's working directory. Set the real file checksums before running either manifest.
+The example checkpoint map at `configs/checkpoints.example.json` covers the three main conditions for one seed. Select that seed with `--seeds`, or extend the map to the complete set of seeds and conditions. Resolve judge and result manifest paths relative to the manifest and provide the file checksums before running either manifest.
 
 ### Final Benchmark Test
 
 Run the selected checkpoint map on the fixed test partitions:
 
 ```bash
-python run.py evaluate --suite main --seeds 42 \
+python run.py evaluate --suite main --seeds "$seed" \
   --checkpoints configs/checkpoints.example.json --split test --allow-test --run
 ```
 
@@ -1067,8 +1063,8 @@ Use `configs/judge.example.json` for the actual study labels and `configs/result
 For interrupted training, select one condition and seed and pass its paired checkpoint explicitly:
 
 ```bash
-python run.py train --suite main --conditions evocond --seeds 42 \
-  --resume runs/reproduction/main/evocond/seed42/teacher/checkpoints/global_step_20 --run
+python run.py train --suite main --conditions evocond --seeds "$seed" \
+  --resume runs/reproduction/main/evocond/seed${seed:?set seed}/teacher/checkpoints/global_step_20 --run
 ```
 
 Replace the example step with a paired checkpoint in the `status` output's `checkpoints` list. `incomplete_checkpoints` lists rejected candidates and their reasons. Checkpoints bind actor weights, optimizer and data position, tool graph, registry, and adoption state. Training cannot resume an older step while later checkpoint paths remain in the same branch. Preserve and move those later artifacts outside that branch before replaying an interrupted window; evaluation can use an earlier validation-selected checkpoint without changing later checkpoints. Existing frozen runs retain their original configuration; a changed source or protocol uses a new study root. Judge, summary, and fatigue commands preserve existing output paths; choose a new output name for another report. The judge output's parent directory must exist.
@@ -1101,7 +1097,7 @@ Vary relation scale and condition heterogeneity separately. More edges or events
 
 ### Shared Setup
 
-All main and training-ablation configurations specify one eight-H100 SXM 80GB server with NVLink/NVSwitch, Qwen3-4B in non-thinking mode, and seeds 42, 52, 3047, 3407. Each seed uses the same data order across conditions. Data partitions do not change with training seeds. Checkpoint content, rather than its directory name, identifies the common starting actor. Declare `pretrained` or `coldstart` in `initialization`; a cold-start checkpoint is shared by all conditions.
+All main and training-ablation configurations specify one eight-H100 SXM 80GB server with NVLink/NVSwitch, Qwen3-4B in non-thinking mode, and four independent training runs. Each seed uses the same data order across conditions. Data partitions do not change with training seeds. Checkpoint content, rather than its directory name, identifies the common starting actor. Declare `pretrained` or `coldstart` in `initialization`; a cold-start checkpoint is shared by all conditions.
 
 | Training parameter | Default |
 |---|---|
@@ -1120,7 +1116,7 @@ All main and training-ablation configurations specify one eight-H100 SXM 80GB se
 
 Tool-output tokens are excluded from policy loss. The native tool environment, permissions, retrieval endpoint, reward route, and timeout rules are common execution inputs.
 
-The launcher overrides the released SEARL batch of 256 with a global batch of 384 on one node with eight GPUs. It uses tensor parallel size 1, dynamic batching, PPO minibatch and per-GPU microbatch size 1, gradient checkpointing, actor and reference parameter offload, optimizer offload, and rollout GPU memory utilization 0.9. [SEARL launcher](https://github.com/circles-post/SEARL/blob/main/main_searl.sh)
+The launcher uses a global batch of 384 on one node with eight GPUs. It uses tensor parallel size 1, dynamic batching, PPO minibatch and per-GPU microbatch size 1, gradient checkpointing, actor and reference parameter offload, optimizer offload, and rollout GPU memory utilization 0.9.
 
 Edit `budget` in a repository-relative `--config` JSON, or use `run.py` overrides: `--batch-size`, `--rollouts`, `--epochs`, `--max-prompt`, `--max-response`, `--max-context`, `--max-turns`, `--learning-rate`, `--temperature`, `--top-p`, and `--repetition-penalty`. `--model` selects a repository-relative Qwen3-4B checkpoint. For example:
 
@@ -1199,7 +1195,7 @@ Use one greedy answer per scheduled base question, `do_sample=false`, temperatur
 
 Evaluate each benchmark separately. Shared memory is frozen on test, while newly created tools remain private to their current task. The v2 judge uses the declared reference set as the denominator: missing or failed predictions become empty answers and score zero; duplicate predictions and identity mismatches raise errors. Corrupt judge responses do not become model failures. The same Qwen3-32B snapshot, parser, and judge generation settings score all conditions. Four-seed aggregation matches the dataset content hash, input format, question mapping, answer mapping, and reference count. Moving identical input files keeps their identity; changing their interpreted fields creates a different evaluation.
 
-The default experiment uses **four training seeds: 42, 52, 3047, 3407**. For each condition and benchmark, calculate test accuracy separately for every selected seed checkpoint, then report `(score42 + score52 + score3047 + score3407) / 4` and the sample standard deviation with denominator three. Each seed has equal weight; predictions are not pooled or ensembled before metric calculation. Four training seeds produce four accuracy values per condition and benchmark. Report their mean and sample standard deviation; repeated training rollouts are not extra test questions. Report per-benchmark values first, then explicitly distinguish benchmark macro-average from question-weighted average. `summary.py` requires the complete benchmark-by-seed grid, matching test fingerprints and denominators, and the same judge settings. Question-paired intervals remain separate from between-seed variation.
+The default experiment uses four random seeds. For each condition and benchmark, calculate test accuracy separately for every selected seed checkpoint, then report the arithmetic mean of the four scores and the sample standard deviation with denominator three. Each seed has equal weight; predictions are not pooled or ensembled before metric calculation. Four training seeds produce four accuracy values per condition and benchmark. Report their mean and sample standard deviation; repeated training rollouts are not extra test questions. Report per-benchmark values first, then explicitly distinguish benchmark macro-average from question-weighted average. `summary.py` requires the complete benchmark-by-seed grid, matching test fingerprints and denominators, and the same judge settings. Question-paired intervals remain separate from between-seed variation.
 
 The judge rechecks manifest, reference, prediction, alignment, and scoring-code hashes after loading Qwen3-32B and before publishing the final report. A changed input stops scoring without a completed `judge_report.json`; partial records remain available for inspection. Retry with the frozen inputs and a new output directory. Dataset, prediction, and alignment paths use forward slashes relative to the manifest directory, including `../` when needed. Parser calls receive independent row copies so scoring one condition cannot modify another condition's references.
 
@@ -1265,7 +1261,7 @@ Let $B_{ij}$ be structural-minus-semantic net utility. Compute these paired task
 | Interaction | $B_{11}-B_{10}-B_{01}+B_{00}$ |
 | Total change | $B_{11}-B_{00}$ |
 
-The first three effects sum to the total change. Further condition-erasure and budget controls locate the mechanism behind each effect. Repeat on seeds 42, 52, 3047, 3407 and use `--panels` for the mean and sample standard deviation over training runs.
+The first three effects sum to the total change. Further condition-erasure and budget controls locate the mechanism behind each effect. Repeat for each training seed and use `--panels` for the mean and sample standard deviation over training runs.
 
 The four-seed output retains absolute success, cost, clipped cost, and utility for every presentation arm. Each cell's `paired_success.structural_vs_semantic` contains the following observed transitions:
 
@@ -1290,14 +1286,14 @@ If an opportunity group is empty, its conditional rate is `null`. Four-seed summ
 
 Paired transitions require both observed outcomes for the same task under the declared decoding and execution protocol. The single-branch randomized training trace estimates marginal contrasts and does not reconstruct a joint transition table. These conditional rates explain the evaluation; the adoption learner continues to optimize net utility over the complete question denominator.
 
-Populate `configs/fatigue.example.json` with actual checkpoint, bank, common-protocol, and cell-file SHA256 values. Set integer `questions` to the full scheduled probe count and `base_ids_sha256` to `control.dynamic.digest(sorted(scheduled_base_ids))`, derived from the frozen probe reference. Paths are relative to the manifest. Each cell file is a JSON object with these fields:
+Populate `configs/fatigue.example.json` with actual checkpoint, bank, common-protocol, and cell-file SHA256 values. Set integer `questions` to the full scheduled probe count and `base_ids_sha256` to `control.dynamic.digest(sorted(scheduled_base_ids))`, derived from the frozen probe reference. Paths are relative to the manifest. Each cell file has the following fields. Replace `null` in `seed` with the integer for that run.
 
 ```json
 {
   "format": "evocond_fatigue_cell_v1",
   "actor": "<ACTOR_SHA256>",
   "bank": "<RELATION_BANK_SHA256>",
-  "seed": 42,
+  "seed": null,
   "protocol_sha256": "<CANONICAL_PROTOCOL_SHA256>",
   "records": []
 }
