@@ -4,30 +4,240 @@
 
 The [identification study](#identifying-a-source-across-questions) holds the tool list in semantic order. It changes which argument references the actor sees. The original ordering study measures **structural memory fatigue**, the decline in the incremental benefit of tool ordering as the actor improves. Each study has its own checkpoints and evaluation protocol.
 
-The original ordering experiments achieve state-of-the-art pass@1 performance in mathematical and multi-hop reasoning. The training configuration specifies **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch**, with random seeds **42, 52, 3047, and 3407**.
+The original ordering study specifies **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch** and training seeds **42, 52, 3047, and 3407**.
 
 ## Identifying a source across questions
 
-One argument matches sources A and B. Another matches A and C. Only A explains both under a fixed copy rule. Yet deleting either question brings a rival back. The distinction between **unique** and **stable** matters whenever a single training question determines a future reference.
+Suppose the same argument matches A and B on one question, then A and C on another. Only A explains both observations under a fixed copy rule. Removing either question brings a rival back. Two more independent questions with the same respective match sets make A robust to any one deletion, even though **no observation identifies A by itself**.
 
-Fix the consumer version, required argument, output path, scalar type and ordered set of compatible producer versions visible at the decision. For each base question $q$, let $S_q$ contain the sources consistent with every eligible literal copy on its successful rollouts. Each rival $v$ has an exclusion count
+The `identification` suite keeps tools in semantic order. The [stage controller](control/stage.py) hides learned hints during training, including hints from confirmed transfers. The actor can still write explicit references. Only successful training episodes contribute evidence. The [source rules](control/evidence.py) use these observations to suggest a live argument at evaluation time.
+
+| Step | Equations | Implementation |
+| --- | --- | --- |
+| Construct comparable observations | (1)–(4) | `_contrast_sources`, `_group_values`, `record_matches` |
+| Identify a stable source | (5)–(9) | `record_exclusions`, `identify_sources` |
+| Compare evidence rules | (10)–(12) | `identify_sources`, [`identification_effects`](binding.py) |
+| Resolve a live reference | (13)–(15) | `fit_identification_banks`, `_match_choices`, `operands` |
+| Test a source substitution | (16) | `replay_source`, [`match_panel`](binding.py) |
+
+### Construct comparable observations
+
+**Visibility.** Fix a consumer version $c$ and required argument $s$. For each successful, registered consumer call $i$ in a successful training episode, the decision frontier $f_i$ counts the calls already visible, indexed from zero. Call $j$ used version $v_j$ and returned $y_j$. The predicate $\mathrm{ok}_j(p)$ requires a known version, a successful call and an available scalar result at JSON Pointer $p$. The predicate $\chi_s$ checks the input contract and the observed literal's scalar type $\kappa$.
 
 $$
-d(v) = \min\left(2,\; \left|\{q : v \notin S_q\}\right|\right).
+\begin{aligned}
+L_i(v,p) &= \{j<f_i \mid v_j=v,\ \mathrm{ok}_j(p)\},\\
+V_i(p) &= \{v \mid \exists j\in L_i(v,p),\ \chi_s(y_j[p])=1\}.
+\end{aligned}
+\tag{1}
 $$
 
-The stable rule identifies $u$ exactly when $d(u)=0$ and every rival has $d(v)=2$. Removing one question leaves at least one exclusion for every rival. Conversely, a rival excluded by only one question returns when that question is removed. [The implementation](control/evidence.py) keeps at most two distinct exclusion hashes per producer. Its storage per group grows linearly with the number of producers, independent of the number of rollouts.
+**Eligibility.** Each compatible producer must resolve to a single call $j_v$ at that path. Let $h$ be the canonical JSON hash and $\mathcal H_j^{\mathrm{in}}$ the set of hashes of scalar inputs to call $j$. Reject the entire group if any producer fails the checks below. Dropping one ambiguous rival could create a spurious unique match.
 
-An all-equal match excludes nobody. A literal that matches no source rules out the whole group. Repeated producers at the same path and direct input echoes make a group ineligible. Explicit references take priority. At inference the ordered producer group must recur and the surviving source must have a distinct live value. The actor can decline the hint. The rule identifies a consistent copy within that group. Independent source substitutions test whether the choice matters for the task.
+$$
+\begin{gathered}
+\lvert V_i(p)\rvert\ge 2,\\
+\forall v\in V_i(p),\quad
+\begin{cases}
+L_i(v,p)=\{j_v\},\\
+h(y_{j_v}[p])\notin \mathcal H_{j_v}^{\mathrm{in}}.
+\end{cases}
+\end{gathered}
+\tag{2}
+$$
 
-| Readout | Evidence required for a provisional reference |
-| --- | --- |
-| `gated` | Individually unique matches agree, and an all-equal match occurs on a different question from a unique match |
-| `separation` | Individually unique matches agree, with no all-equal prerequisite |
-| `joint` | Exactly one source survives all observations, including partial matches |
-| `stable` | The same unique source survives deletion of any one base question |
+**Literal matching.** Keep versions in prefix order as $\mathbf V_g$. The group key is $g=(c,p,s,\kappa,\mathbf V_g)$ and $V_g$ denotes the underlying set. For a required field with no explicit binding, match its integer, floating-point or nonblank string argument $a_i$ against the candidate outputs.
 
-All four readouts share one actor, successful training traces, explicit links, retained groups and call budget. The pool retains up to 2,048 groups by hash. Within each consumer's rule budget, groups that can guide at least one readout take precedence, with ties broken by group hash. The actor can write explicit references during training. Learned hints stay hidden throughout training so the memory never trains on its own suggestions. Validation and ordinary evaluation use `stable` after publication. [The stage controller](control/stage.py) publishes all four banks together. The original `dataflow` and `witnesses` suites retain their own rules.
+$$
+\begin{aligned}
+x_{i,v} &= y_{j_v}[p],\\
+A_i(g) &= \{v\in V_g \mid h(x_{i,v})=h(a_i)\}.
+\end{aligned}
+\tag{3}
+$$
+
+An all-equal match excludes nobody. A partial match can exclude rivals without naming a unique source. An empty match contradicts every fixed source in the group. Direct input echoes are filtered, but a shared input can still cause two outputs to agree.
+
+**Base questions.** Let $I(g)$ index the group's eligible observations and $I_q(g)$ those from base question $q$. Repeated rollouts can narrow one question's set without creating independent questions.
+
+$$
+\begin{aligned}
+Q_g &= \{q \mid I_q(g)\ne\varnothing\},\\
+S_q(g) &= \bigcap_{i\in I_q(g)} A_i(g).
+\end{aligned}
+\tag{4}
+$$
+
+An intersection over an empty family is $V_g$ throughout.
+
+### Identify a stable source
+
+For each producer $v$, collect the distinct questions that exclude it. A single-deletion test only needs to distinguish zero, one and at least two exclusions.
+
+$$
+\begin{aligned}
+E_g(v) &= \{q\in Q_g \mid v\notin S_q(g)\},\\
+d_g(v) &= \min\{2,\lvert E_g(v)\rvert\}.
+\end{aligned}
+\tag{5}
+$$
+
+The streaming update starts with $W_0(v)=\varnothing$. Let $q(i)$ denote the base question hash. The operator $\operatorname{First}_2$ retains the two smallest distinct hashes, or all available hashes if fewer.
+
+$$
+\begin{aligned}
+U_i(v) &=
+\begin{cases}
+\{q(i)\} & v\notin A_i(g),\\
+\varnothing & v\in A_i(g),
+\end{cases}\\[3pt]
+W_i(v) &= \operatorname{First}_2\!\bigl(W_{i-1}(v)\cup U_i(v)\bigr).
+\end{aligned}
+\tag{6}
+$$
+
+After $n$ observations, $|W_n(v)|=d_g(v)$ regardless of arrival order. Inserting another hash cannot bring a discarded larger hash back into the first two. With $m$ producers, each group stores at most $2m$ exclusion hashes plus a singleton mask and bounded metadata. Evidence storage is $O(m)$ per group.
+
+Assume one fixed producer supplies the argument by direct copying. The viable versions are precisely the ones never excluded.
+
+$$
+\begin{aligned}
+C_g &= \bigcap_{q\in Q_g} S_q(g)\\
+    &= \{v\in V_g \mid d_g(v)=0\}.
+\end{aligned}
+\tag{7}
+$$
+
+An empty set signals a conflict. Multiple survivors leave the source unresolved. **Deleting a question restores exactly the rivals excluded by that question alone.** Remove all rollouts of question $q$ together to obtain $C_g^{(-q)}$.
+
+$$
+\begin{aligned}
+C_g^{(-q)}
+    &= \bigcap_{r\in Q_g\setminus\{q\}} S_r(g)\\
+    &= C_g\cup\{v\in V_g \mid E_g(v)=\{q\}\}.
+\end{aligned}
+\tag{8}
+$$
+
+For a fixed group with $C_g=\{u\}$, the same unique version survives every single-question deletion if and only if each rival has at least two distinct exclusion witnesses. The default readout returns $\bot$ when it abstains.
+
+$$
+\widehat v_{\mathrm{stable}}(g)=
+\begin{cases}
+u & C_g=\{u\},\ \min_{v\ne u}d_g(v)=2,\\
+\bot & \text{otherwise}.
+\end{cases}
+\tag{9}
+$$
+
+**Proof.** A unique survivor means every rival has at least one exclusion. If a rival has exactly one, (8) restores it on deletion of that question. With at least two per rival, the added set in (8) is always empty. This argument fixes the group and deletes evidence only. It gives no guarantee about retraining, capacity changes or correctness on future tasks. [The regression test](tests/transitions.py) checks the compact rule against exhaustive deletion.
+
+### Evidence controls
+
+The controls share the evidence in (1)–(7). Let $J_g$ index observations that individually identify a single source. Intersecting these matches checks whether they agree. With no such observations $D_g=V_g$.
+
+$$
+\begin{aligned}
+J_g &= \{i\in I(g) \mid \lvert A_i(g)\rvert=1\},\\
+D_g &= \bigcap_{i\in J_g} A_i(g).
+\end{aligned}
+\tag{10}
+$$
+
+The `gated` control also requires an all-equal observation from a different base question. Let $F_g$ index all-equal observations.
+
+$$
+\begin{aligned}
+F_g &= \{i\in I(g) \mid A_i(g)=V_g\},\\
+B_g &= \mathbf{1}\bigl[\exists (i,j)\in F_g\times J_g:\ q(i)\ne q(j)\bigr].
+\end{aligned}
+\tag{11}
+$$
+
+Write $\operatorname{one}(S,P)$ for the sole element of $S$ if $S$ is a singleton and $P$ holds. Otherwise return $\bot$. An omitted predicate is true. Compare these three controls with `stable` in (9).
+
+$$
+\begin{aligned}
+\widehat v_{\mathrm{gated}}(g)
+    &= \operatorname{one}(D_g,\, B_g=1),\\
+\widehat v_{\mathrm{separation}}(g)
+    &= \operatorname{one}(D_g),\\
+\widehat v_{\mathrm{joint}}(g)
+    &= \operatorname{one}(C_g).
+\end{aligned}
+\tag{12}
+$$
+
+| Comparison | What changes | What to measure |
+| --- | --- | --- |
+| `gated` to `separation` | Remove the independent all-equal requirement | Which correct and incorrect suggestions become available? |
+| `separation` to `joint` | Use every match set | Separate new choices from complementary evidence and withdrawals due to contradictions. |
+| `joint` to `stable` | Require survival after one question is removed | How many decoys and correct suggestions are withdrawn? |
+
+Within one fixed group, `stable` can only keep or withdraw the `joint` choice. Several groups can compete for the same field at deployment. The final hint can therefore change even when each individual group obeys this property.
+
+### Resolve a live reference
+
+The four readouts share the actor, training history, confirmed links, retained groups and call budget. At publication, keep up to 2,048 groups by hash. Groups containing only all-equal observations remain unpublished. Each consumer receives at most $L$ groups. Prefer groups able to advise at least one readout and break ties by group hash. Validation and ordinary evaluation use the frozen `stable` bank by default. The earlier `dataflow` and `witnesses` suites retain separate protocols.
+
+**Live check.** Semantic retrieval exposes up to $K$ tools. For a visible consumer, let $u=\widehat v_\pi(g)$ be the winner under readout $\pi$. Rebuild the ordered producer group on prefix $H$ using the stored type and current input contract. Compute $M_H(u)$ only after a winner exists and the ordered versions match.
+
+$$
+\begin{aligned}
+M_H(u) &= \{v\in V_g \mid h(x_{H,v})=h(x_{H,u})\},\\[2pt]
+\operatorname{admit}_\pi(g,H)
+&\iff u\ne\bot\\
+&\quad{}\land \mathbf V_g(H)=\mathbf V_g\\
+&\quad{}\land M_H(u)=\{u\}.
+\end{aligned}
+\tag{13}
+$$
+
+**Reference construction.** For the published groups $\mathcal B_{c,s}$ targeting field $s$, let $\ell_H(g)$ be the current call ID of the winner and $p_g$ the result path. Deduplicate proposals by call ID and path. No historical result value is copied into a new episode.
+
+$$
+\begin{aligned}
+\mathcal A_s(H)
+    &= \{g\in\mathcal B_{c,s} \mid \operatorname{admit}_\pi(g,H)\},\\
+\mathcal P_s(H)
+    &= \{(\ell_H(g),p_g) \mid g\in\mathcal A_s(H)\}.
+\end{aligned}
+\tag{14}
+$$
+
+**Field priority.** Let $\mathcal E_s$ be the set of eligible confirmed references and $\mathcal P_s$ the proposals in (14). Follow the required-field order $\prec$ in the tool schema.
+
+$$
+\begin{aligned}
+T_E &= \{s \mid \lvert\mathcal E_s\rvert=1\},\\
+T_P &= \{s \mid \mathcal E_s=\varnothing,\ \lvert\mathcal P_s\rvert=1\},\\[3pt]
+s^\star &=
+\begin{cases}
+\min_{\prec} T_E & T_E\ne\varnothing,\\
+\min_{\prec} T_P & T_E=\varnothing,\ T_P\ne\varnothing,\\
+\bot & \text{otherwise}.
+\end{cases}
+\end{aligned}
+\tag{15}
+$$
+
+A field with conflicting confirmed references cannot fall back to a proposal. If $s^\star=\bot$, the tool receives no hint. Otherwise the actor can use or decline the single suggested `__searl_result_ref__` with its live `call_id` and `path`. The runtime resolves the chosen reference and checks the consumer contract.
+
+Vary retrieval depth $K$ and per-consumer memory capacity $L$ independently. The default settings are `top_k=3` and `limit=64`. At publication, confirmed links and inferred groups each have a per-consumer limit of $L$.
+
+### Test a source substitution
+
+Freeze the checkpoint, prefix, consumer $F_c$ and other arguments $a_{-s}$. Independently review the correct value $a_s^+$, a same-type decoy $a_s^-$ and the output predicate $\mathcal O_q$. Both isolated calls must succeed and replaying the natural argument must reproduce the original result. Among these valid replays, define
+
+$$
+\begin{aligned}
+z_q^\pm &= \mathcal O_q\!\bigl(F_c(a_{-s},a_s^\pm)\bigr),\\
+\operatorname{sensitive}(q) &\iff (z_q^+,z_q^-)=(1,0).
+\end{aligned}
+\tag{16}
+$$
+
+The pair $(1,1)$ is invariant under the predicate. Record unreachable calls, failed executions, changed natural results and failed positive controls separately. On sensitive questions, select from every compatible source for the reviewed slot in the prefix before looking up the labels. Count correct choices, decoys, other sources and abstentions separately. Report coverage over all sensitive questions and conditional rates over actual choices. Leave ratios undefined for empty denominators.
 
 ### Replay an existing checkpoint
 
@@ -71,6 +281,8 @@ python -B binding.py identifyfinal --input "$gated_attempt" --against "$separati
 ```
 
 Read `task_success` on the full split first. The `effects` section tracks changes in source decisions, actual argument use and paired task outcomes. The `complementary_stable` and `complementary_fragile` groups isolate unique sources recovered entirely from ambiguous observations. The `unmatched` group isolates violations of the copy rule. Compare coverage alongside wrong choices to distinguish corrections from withdrawals.
+
+Use the full test split for the main effect, including questions without hints and parsing failures. [Paired summaries](report.py) match question hashes and sample indices, average attempts within each question and bootstrap whole questions for a 95% percentile interval (2,000 resamples, seed 42 by default). Report training-seed variation separately. Questions with changed fixed-prefix choices form a secondary diagnostic.
 
 ## Dataflow Memory
 
