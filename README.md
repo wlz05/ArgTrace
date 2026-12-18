@@ -1108,7 +1108,7 @@ The ordering study uses Qwen3-4B in non-thinking mode on one server with eight H
 |---|---|
 | Actor | Qwen3-4B, non-thinking (`enable_thinking=False`) |
 | Nodes / GPUs per node | 1 / 8 |
-| GPU / interconnect | H100 SXM 80GB / NVLink and NVSwitch |
+| GPUs / interconnect | 8 × NVIDIA H100 SXM 80GB / NVLink and NVSwitch |
 | Global collection batch | 384 base questions |
 | Rollouts per question | 8 |
 | Maximum interaction turns | 6 |
