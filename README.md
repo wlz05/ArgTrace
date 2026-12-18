@@ -26,7 +26,7 @@ The `identification` suite keeps tools in semantic order. The [stage controller]
 
 ```math
 \begin{aligned}
-L_i(v,p) &= \{j<f_i \mid v_j=v,\ \mathrm{ok}_j(p)\},\\
+L_i(v,p) &= \{j<f_i \mid v_j=v,\ \mathrm{ok}_j(p)\},\\[2pt]
 V_i(p) &= \{v \mid \exists j\in L_i(v,p),\ \chi_s(y_j[p])=1\}.
 \end{aligned}
 \tag{1}
@@ -36,10 +36,10 @@ V_i(p) &= \{v \mid \exists j\in L_i(v,p),\ \chi_s(y_j[p])=1\}.
 
 ```math
 \begin{gathered}
-\lvert V_i(p)\rvert\ge 2,\\
+\lvert V_i(p)\rvert\ge 2,\\[2pt]
 \forall v\in V_i(p),\quad
 \begin{cases}
-L_i(v,p)=\{j_v\},\\
+L_i(v,p)=\{j_v\},\\[2pt]
 h(y_{j_v}[p])\notin \mathcal H_{j_v}^{\mathrm{in}}.
 \end{cases}
 \end{gathered}
@@ -50,7 +50,7 @@ h(y_{j_v}[p])\notin \mathcal H_{j_v}^{\mathrm{in}}.
 
 ```math
 \begin{aligned}
-x_{i,v} &= y_{j_v}[p],\\
+x_{i,v} &= y_{j_v}[p],\\[2pt]
 A_i(g) &= \{v\in V_g \mid h(x_{i,v})=h(a_i)\}.
 \end{aligned}
 \tag{3}
@@ -62,7 +62,7 @@ An all-equal match excludes nobody. A partial match can exclude rivals without n
 
 ```math
 \begin{aligned}
-Q_g &= \{q \mid I_q(g)\ne\varnothing\},\\
+Q_g &= \{q \mid I_q(g)\ne\varnothing\},\\[2pt]
 S_q(g) &= \bigcap_{i\in I_q(g)} A_i(g).
 \end{aligned}
 \tag{4}
@@ -76,7 +76,7 @@ For each producer $v$, collect the distinct questions that exclude it. A single-
 
 ```math
 \begin{aligned}
-E_g(v) &= \{q\in Q_g \mid v\notin S_q(g)\},\\
+E_g(v) &= \{q\in Q_g \mid v\notin S_q(g)\},\\[2pt]
 d_g(v) &= \min\{2,\lvert E_g(v)\rvert\}.
 \end{aligned}
 \tag{5}
@@ -88,7 +88,7 @@ The streaming update starts with $W_0(v)=\varnothing$. Let $q(i)$ denote the bas
 \begin{aligned}
 U_i(v) &=
 \begin{cases}
-\{q(i)\} & v\notin A_i(g),\\
+\{q(i)\} & v\notin A_i(g),\\[2pt]
 \varnothing & v\in A_i(g),
 \end{cases}\\[3pt]
 W_i(v) &= \operatorname{First}_2\!\bigl(W_{i-1}(v)\cup U_i(v)\bigr).
@@ -102,7 +102,7 @@ Assume one fixed producer supplies the argument by direct copying. The viable ve
 
 ```math
 \begin{aligned}
-C_g &= \bigcap_{q\in Q_g} S_q(g)\\
+C_g &= \bigcap_{q\in Q_g} S_q(g)\\[2pt]
     &= \{v\in V_g \mid d_g(v)=0\}.
 \end{aligned}
 \tag{7}
@@ -113,18 +113,18 @@ An empty set signals a conflict. Multiple survivors leave the source unresolved.
 ```math
 \begin{aligned}
 C_g^{(-q)}
-    &= \bigcap_{r\in Q_g\setminus\{q\}} S_r(g)\\
+    &= \bigcap_{r\in Q_g\setminus\{q\}} S_r(g)\\[2pt]
     &= C_g\cup\{v\in V_g \mid E_g(v)=\{q\}\}.
 \end{aligned}
 \tag{8}
 ```
 
-For a fixed group with $C_g=\{u\}$, the same unique version survives every single-question deletion if and only if each rival has at least two distinct exclusion witnesses. The default readout returns $\bot$ when it abstains.
+For a fixed group with $C_g=\lbrace u\rbrace$, the same unique version survives every single-question deletion if and only if each rival has at least two distinct exclusion witnesses. The default readout returns $\bot$ when it abstains.
 
 ```math
 \widehat v_{\mathrm{stable}}(g)=
 \begin{cases}
-u & C_g=\{u\},\ \min_{v\ne u}d_g(v)=2,\\
+u & C_g=\{u\},\ \min_{v\ne u}d_g(v)=2,\\[2pt]
 \bot & \text{otherwise}.
 \end{cases}
 \tag{9}
@@ -138,7 +138,7 @@ The controls share the evidence in (1)–(7). Let $J_g$ index observations that 
 
 ```math
 \begin{aligned}
-J_g &= \{i\in I(g) \mid \lvert A_i(g)\rvert=1\},\\
+J_g &= \{i\in I(g) \mid \lvert A_i(g)\rvert=1\},\\[2pt]
 D_g &= \bigcap_{i\in J_g} A_i(g).
 \end{aligned}
 \tag{10}
@@ -148,7 +148,7 @@ The `gated` control also requires an all-equal observation from a different base
 
 ```math
 \begin{aligned}
-F_g &= \{i\in I(g) \mid A_i(g)=V_g\},\\
+F_g &= \{i\in I(g) \mid A_i(g)=V_g\},\\[2pt]
 B_g &= \mathbf{1}\bigl[\exists (i,j)\in F_g\times J_g:\ q(i)\ne q(j)\bigr].
 \end{aligned}
 \tag{11}
@@ -159,9 +159,9 @@ Write $\operatorname{one}(S,P)$ for the sole element of $S$ if $S$ is a singleto
 ```math
 \begin{aligned}
 \widehat v_{\mathrm{gated}}(g)
-    &= \operatorname{one}(D_g,\, B_g=1),\\
+    &= \operatorname{one}(D_g,\, B_g=1),\\[2pt]
 \widehat v_{\mathrm{separation}}(g)
-    &= \operatorname{one}(D_g),\\
+    &= \operatorname{one}(D_g),\\[2pt]
 \widehat v_{\mathrm{joint}}(g)
     &= \operatorname{one}(C_g).
 \end{aligned}
@@ -186,8 +186,8 @@ The four readouts share the actor, training history, confirmed links, retained g
 \begin{aligned}
 M_H(u) &= \{v\in V_g \mid h(x_{H,v})=h(x_{H,u})\},\\[2pt]
 \operatorname{admit}_\pi(g,H)
-&\iff u\ne\bot\\
-&\quad{}\land \mathbf V_g(H)=\mathbf V_g\\
+&\iff u\ne\bot\\[2pt]
+&\quad{}\land \mathbf V_g(H)=\mathbf V_g\\[2pt]
 &\quad{}\land M_H(u)=\{u\}.
 \end{aligned}
 \tag{13}
@@ -198,7 +198,7 @@ M_H(u) &= \{v\in V_g \mid h(x_{H,v})=h(x_{H,u})\},\\[2pt]
 ```math
 \begin{aligned}
 \mathcal A_s(H)
-    &= \{g\in\mathcal B_{c,s} \mid \operatorname{admit}_\pi(g,H)\},\\
+    &= \{g\in\mathcal B_{c,s} \mid \operatorname{admit}_\pi(g,H)\},\\[2pt]
 \mathcal P_s(H)
     &= \{(\ell_H(g),p_g) \mid g\in\mathcal A_s(H)\}.
 \end{aligned}
@@ -209,12 +209,12 @@ M_H(u) &= \{v\in V_g \mid h(x_{H,v})=h(x_{H,u})\},\\[2pt]
 
 ```math
 \begin{aligned}
-T_E &= \{s \mid \lvert\mathcal E_s\rvert=1\},\\
+T_E &= \{s \mid \lvert\mathcal E_s\rvert=1\},\\[2pt]
 T_P &= \{s \mid \mathcal E_s=\varnothing,\ \lvert\mathcal P_s\rvert=1\},\\[3pt]
 s^\star &=
 \begin{cases}
-\min_{\prec} T_E & T_E\ne\varnothing,\\
-\min_{\prec} T_P & T_E=\varnothing,\ T_P\ne\varnothing,\\
+\min_{\prec} T_E & T_E\ne\varnothing,\\[2pt]
+\min_{\prec} T_P & T_E=\varnothing,\ T_P\ne\varnothing,\\[2pt]
 \bot & \text{otherwise}.
 \end{cases}
 \end{aligned}
@@ -231,7 +231,7 @@ Freeze the checkpoint, prefix, consumer $F_c$ and other arguments $a_{-s}$. Inde
 
 ```math
 \begin{aligned}
-z_q^\pm &= \mathcal O_q\!\bigl(F_c(a_{-s},a_s^\pm)\bigr),\\
+z_q^\pm &= \mathcal O_q\!\bigl(F_c(a_{-s},a_s^\pm)\bigr),\\[2pt]
 \operatorname{sensitive}(q) &\iff (z_q^+,z_q^-)=(1,0).
 \end{aligned}
 \tag{16}
@@ -682,7 +682,7 @@ w_{uv}(c)
 
 ```math
 \begin{aligned}
-R &= Y-\lambda_C\min\{C/C_0,1\}, \\
+R &= Y-\lambda_C\min\{C/C_0,1\}, \\[2pt]
 A_e(x,a) &= Q_e(x,a)-Q_e(x,a_0).
 \end{aligned}
 ```
@@ -694,7 +694,7 @@ At the one preselected randomized point, the logged probability $p_i(a)$ and an 
 \widehat Q_i^{\mathrm{DR}}(a)
   &= m_i(x_i,a)
    + \frac{\mathbf{1}[A_i=a]}{p_i(a)}
-     \bigl[R_i-m_i(x_i,a)\bigr], \\
+     \bigl[R_i-m_i(x_i,a)\bigr], \\[2pt]
 \widehat A_i(a)
   &= \widehat Q_i^{\mathrm{DR}}(a)
    - \widehat Q_i^{\mathrm{DR}}(a_0).
@@ -707,7 +707,7 @@ At the one preselected randomized point, the logged probability $p_i(a)$ and an 
 
 ```math
 \begin{aligned}
-\Delta_i(a) &= \nu(a\mid x_i)-T_e(a\mid x_i), \\
+\Delta_i(a) &= \nu(a\mid x_i)-T_e(a\mid x_i), \\[2pt]
 Z_i &= \sum_a\Delta_i(a)\,\widehat A_i(a).
 \end{aligned}
 ```
@@ -718,12 +718,12 @@ For $N$ held-out questions and marking horizon $H$, the default studentized rule
 
 ```math
 \begin{aligned}
-G_L &= H\left(\overline Z-z_{1-\beta_e}\frac{s_Z}{\sqrt N}\right), \\
+G_L &= H\left(\overline Z-z_{1-\beta_e}\frac{s_Z}{\sqrt N}\right), \\[2pt]
 C_H &= (1+\lambda_C)H(H-1).
 \end{aligned}
 ```
 
-[bandit.confidence](control/bandit.py) sets $\delta=0$ when evaluation is ineligible or $G_L\le0$. Otherwise, the step is $\min\{\delta_{\max},G_L/(2C_H)\}$, using $\delta_{\max}$ when $C_H=0$. The deployed teacher is the mixture
+[bandit.confidence](control/bandit.py) sets $\delta=0$ when evaluation is ineligible or $G_L\le0$. Otherwise, the step is $\min\lbrace \delta_{\max},G_L/(2C_H)\rbrace$, using $\delta_{\max}$ when $C_H=0$. The deployed teacher is the mixture
 
 ```math
 T_{e,\delta}=(1-\delta)T_e+\delta\nu.
@@ -737,7 +737,7 @@ The normal rule has asymptotic coverage; the separately configured Bernstein con
 \begin{aligned}
 B_{ij}
   &= J_{\mathrm{str}}(\pi_i,\mathcal H_j)
-   - J_{\mathrm{sem}}(\pi_i,\mathcal H_j), \\
+   - J_{\mathrm{sem}}(\pi_i,\mathcal H_j), \\[2pt]
 D_{\mathrm{recv}}
   &= \frac{|A_0|+|A_1|-|A_0+A_1|}{4}.
 \end{aligned}
