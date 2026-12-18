@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 'Append plan.yaml lines 2-30 to system prompts and write a new Parquet file.'
 

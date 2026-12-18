@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -67,7 +67,8 @@ def main_task(config):
         assert config.data.n_samples == 1, "When temperature=0, n_samples must be 1."
     assert config.data.n_samples >= 1, "n_samples should always >= 1"
 
-    # read dataset. Note that the dataset should directly contain chat template format (e.g., a list of dictionary)
+    # read dataset. Note that the dataset should directly contain chat template format (e.g., a list
+    # of dictionary)
     dataset = pd.read_parquet(config.data.path)
     chat_lst = dataset[config.data.prompt_key].tolist()
 

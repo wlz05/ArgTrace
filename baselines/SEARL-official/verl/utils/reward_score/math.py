@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2022 EleutherAI and the HuggingFace Inc. team. All rights reserved.
@@ -14,7 +14,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# Adapted from https://github.com/EleutherAI/lm-evaluation-harness/blob/main/lm_eval/tasks/hendrycks_math/utils.py
+# Adapted from
+# EleutherAI/lm-evaluation-harness at main
+# lm_eval/tasks/hendrycks_math/utils.py
 
 def compute_score(solution_str, ground_truth) -> float:
     retval = 0.0
@@ -29,7 +31,8 @@ def compute_score(solution_str, ground_truth) -> float:
 
     return retval
 
-# string normalization from https://github.com/EleutherAI/lm-evaluation-harness/blob/master/lm_eval/tasks/hendrycks_math.py
+# string normalization from
+# https://github.com/EleutherAI/lm-evaluation-harness/blob/master/lm_eval/tasks/hendrycks_math.py
 def is_equiv(str1, str2, verbose=False):
     if str1 is None and str2 is None:
         print("WARNING: Both None")
@@ -185,7 +188,8 @@ def strip_string(string):
     string = string.replace("\\%", "")
     string = string.replace('\\%', '')  # noqa: W605
 
-    # " 0." equivalent to " ." and "{0." equivalent to "{." Alternatively, add "0" if "." is the start of the string
+    # " 0." equivalent to " ." and "{0." equivalent to "{." Alternatively, add "0" if "." is the
+    # start of the string
     string = string.replace(" .", " 0.")
     string = string.replace("{.", "{0.")
     # if empty, return empty string
@@ -204,7 +208,8 @@ def strip_string(string):
     # remove spaces
     string = string.replace(" ", "")
 
-    # \frac1b or \frac12 --> \frac{1}{b} and \frac{1}{2}, etc. Even works with \frac1{72} (but not \frac{72}1).
+    # \frac1b or \frac12 --> \frac{1}{b} and \frac{1}{2}, etc. Even works with \frac1{72} (but not
+    # \frac{72}1).
     # Also does a/b --> \\frac{a}{b}
     string = fix_fracs(string)
 
@@ -212,7 +217,8 @@ def strip_string(string):
     if string == "0.5":
         string = "\\frac{1}{2}"
 
-    # NOTE: X/Y changed to \frac{X}{Y} in dataset, but in simple cases fix in case the model output is X/Y
+    # NOTE: X/Y changed to \frac{X}{Y} in dataset, but in simple cases fix in case the model output
+    # is X/Y
     string = fix_a_slash_b(string)
 
     return string

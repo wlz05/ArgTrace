@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 'Read-only, keyed comparison of EVOLT and ArgTrace SEARL-resource outputs.'
 from __future__ import annotations

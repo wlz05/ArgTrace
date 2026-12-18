@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -69,7 +69,8 @@ class TaskRunner:
         OmegaConf.resolve(config)
 
         # Download the checkpoint from HDFS to the local machine.
-        # `use_shm` determines whether to use shared memory, which could lead to faster model loading if turned on
+        # `use_shm` determines whether to use shared memory, which could lead to faster model loading if
+        # turned on
         local_path = copy_to_local(config.actor_rollout_ref.model.path, use_shm=config.actor_rollout_ref.model.get("use_shm", False))
 
         # Instantiate the tokenizer and processor.

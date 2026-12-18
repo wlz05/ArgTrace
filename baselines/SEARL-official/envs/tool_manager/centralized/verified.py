@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 'Strictly recognize a successful isolated MCP creation response.\n\nUnknown wrappers, free-form success text, and partial successes fail closed.\n'
 from __future__ import annotations

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2022 EleutherAI and the HuggingFace Inc. team. All rights reserved.
@@ -288,7 +288,8 @@ class ParallelQwen2ForCausalLMRmPad(nn.Module):
         )  # (total_nnz, 1)
 
         # pad input_ids to multiple of tp for all tp ranks
-        # TODO: for better performance, the sp padding should be removed at each layer. Not sure the performance gap
+        # TODO: for better performance, the sp padding should be removed at each layer. Not sure the
+        # performance gap
         if self.megatron_config.sequence_parallel:
             input_ids = sp_utils.pad_to_sequence_parallel(input_ids)
 
@@ -555,7 +556,8 @@ class ParallelQwen2ForCausalLMRmPadPP(nn.Module):
         '\n        Args:\n            labels (`torch.LongTensor` of shape `(batch_size, sequence_length)`, *optional*):\n                Labels for computing the masked language modeling loss. Indices should either be in `[0, ...,\n                config.vocab_size]` or -100 (see `input_ids` docstring). Tokens with indices set to `-100` are ignored\n                (masked), the loss is only computed for the tokens with labels in `[0, ..., config.vocab_size]`.\n\n        Returns:\n        ```'
 
         # Note that input_ids, attention_mask and position_ids should be passed to every pp layer.
-        # In the first pp, input_ids will be used, in other pp layers hidden_states will be used inside self.model
+        # In the first pp, input_ids will be used, in other pp layers hidden_states will be used inside
+        # self.model
         batch_size, sequence_length = input_ids.shape
         # remove padding here
         input_ids_rmpad, indices, cu_seqlens, max_seqlen_in_batch, *_ = unpad_input(
@@ -563,7 +565,8 @@ class ParallelQwen2ForCausalLMRmPadPP(nn.Module):
         )  # (total_nnz, 1)
 
         # pad input_ids to multiple of tp for all tp ranks
-        # TODO: for better performance, the sp padding should be removed at each layer. Not sure the performance gap
+        # TODO: for better performance, the sp padding should be removed at each layer. Not sure the
+        # performance gap
         if self.megatron_config.sequence_parallel:
             input_ids_rmpad = sp_utils.pad_to_sequence_parallel(input_ids_rmpad)
 

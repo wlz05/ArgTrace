@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import requests
 # from utils.func import extract_before_parenthesis
@@ -13,7 +13,8 @@ import numpy as np
 def extract_before_parenthesis(s):
     match = re.search(r'^(.*?)\([^)]*\)', s)
     return match.group(1) if match else s
-# This tool refers to the "DistanceMatrix" in the paper. Considering this data obtained from Google API, we consistently use this name in the code.
+# This tool refers to the "DistanceMatrix" in the paper. Considering this data obtained from
+# Google API, we consistently use this name in the code.
 # Please be assured that this will not influence the experiment results shown in the paper.
 
 class GoogleDistanceMatrix:

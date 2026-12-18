@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2023-2024 SGLang Team
 # Copyright 2025 ModelBest Inc. and/or its affiliates
@@ -148,7 +148,8 @@ class AsyncEngine(sglang.srt.entrypoints.engine.Engine):
         """Resume GPU occupation."""
         # because __init__ is a sync method, it can not call the async release_memory_occupation
         # have to move release_memory_occupation from __init__ to here
-        # For multi-stage awake, we run release weight and kv_cache when we resume weights for the first time.
+        # For multi-stage awake, we run release weight and kv_cache when we resume weights for the first
+        # time.
         if self._need_reload:
             await self.release_memory_occupation()
             self._need_reload = False

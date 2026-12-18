@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2023-2024 SGLang Team
@@ -176,7 +176,9 @@ def apply_kl_penalty(data: DataProto, kl_ctrl: core_algos.AdaptiveKLController, 
     current_kl = masked_mean(kld, mask=response_mask, axis=-1)  # average over sequence
     current_kl = torch.mean(current_kl, dim=0).item()
 
-    # according to https://github.com/huggingface/trl/blob/951ca1841f29114b969b57b26c7d3e80a39f75a0/trl/trainer/ppo_trainer.py#L837
+    # according to
+    # huggingface/trl at 951ca1841f29114b969b57b26c7d3e80a39f75a0
+    # trl/trainer/ppo_trainer.py#L837
     kl_ctrl.update(current_kl=current_kl, n_steps=batch_size)
     data.batch["token_level_rewards"] = token_level_rewards
 
@@ -240,7 +242,8 @@ def compute_advantage(
         if "step_rewards" in data.batch:
             step_rewards = data.batch["step_rewards"]
             # Convert to numpy if needed because GiGPO algo logic might manipulate it as array or tensor
-            # The error previously showed mismatch in sizes, likely because step_rewards was not concatenated across GPUs/workers
+            # The error previously showed mismatch in sizes, likely because step_rewards was not
+            # concatenated across GPUs/workers
             # If it's in data.batch (Tensor), it is already concatenated.
         elif "step_rewards" in data.non_tensor_batch:
             # Fallback for old behavior or single worker
@@ -999,10 +1002,12 @@ class RayPPOTrainer:
             self.resource_pool_to_cls[resource_pool]["rm"] = rm_cls
 
         # initialize WorkerGroup
-        # NOTE: if you want to use a different resource pool for each role, which can support different parallel size,
+        # NOTE: if you want to use a different resource pool for each role, which can support different
+        # parallel size,
         # you should not use `create_colocated_worker_cls`.
         # Instead, directly pass different resource pool to different worker groups.
-        # See https://github.com/volcengine/verl/blob/master/examples/ray/tutorial.ipynb for more information.
+        # See https://github.com/volcengine/verl/blob/master/examples/ray/tutorial.ipynb for more
+        # information.
         all_wg = {}
         wg_kwargs = {}  # Setting up kwargs for RayWorkerGroup
         if OmegaConf.select(self.config.trainer, "ray_wait_register_center_timeout") is not None:

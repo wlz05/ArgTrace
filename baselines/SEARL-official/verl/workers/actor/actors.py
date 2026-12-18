@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -125,7 +125,8 @@ class MegatronPPOActor(BasePPOActor):
             return {"log_probs": log_probs}
 
         # We make recompute_old_log_prob by default here.
-        # TODO (zhangchi.usc1992): actually, this function should only return log_prob and this logic should be
+        # TODO (zhangchi.usc1992): actually, this function should only return log_prob and this logic
+        # should be
         # handled by user outside
         recompute_old_log_prob = self.config.get("recompute_old_log_prob", True)
 

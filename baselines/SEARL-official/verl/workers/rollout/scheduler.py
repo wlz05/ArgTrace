@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -432,7 +432,8 @@ class ChatCompletionScheduler:
         new_raw_prompt = []
         # Process conversations and extract system prompts (with tools description) for each batch item
         for batch_index, conversation in enumerate(batch.non_tensor_batch["raw_prompt"].repeat(n, axis=0)):
-            # raw_prompt: [{"role": "system", "content": ""}, {"role": "user", "content": ""}, ["role": "assistant", "content"], ...]
+            # raw_prompt: [{"role": "system", "content": ""}, {"role": "user", "content": ""}, ["role":
+            # "assistant", "content"], ...]
             temp_conversation = conversation.tolist()
             if temp_conversation[0]["role"] == SYSTEM:
                 base_chat = [temp_conversation[0]]

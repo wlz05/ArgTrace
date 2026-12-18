@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
-# from utils.func import get_valid_name_city,extract_before_parenthesis,extract_numbers_from_filenames
+# from utils.func import
+# get_valid_name_city,extract_before_parenthesis,extract_numbers_from_filenames
 import sys
 sys.path.append("..")
 from ..tools.flights.apis import Flights

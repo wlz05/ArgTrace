@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import re
 from PIL import Image
@@ -63,7 +63,8 @@ def parse_llm_raw_response(response: str,
         "format_correct": format_correct,
     }
 
-# def parse_llm_raw_response(response: str,special_token_list=None,action_sep=',',max_actions=3) -> Dict:
+# def parse_llm_raw_response(response: str,special_token_list=None,action_sep=',',max_actions=3)
+# -> Dict:
 #     """
 #     assume a good format is <think>...</think><answer>...</answer>
 #     returns a dict with keys:
@@ -83,15 +84,17 @@ def parse_llm_raw_response(response: str,
 #     else:
 #         think_content, action_content = match.group(1), match.group(2)
 #         if special_token_list is not None:
-#             for special_token in special_token_list: # remove all special tokens in responses to forbid confusion in training
+# for special_token in special_token_list: # remove all special tokens in responses to forbid
+# confusion in training
 #                 action_content = action_content.replace(special_token, "").strip()
 #                 think_content = think_content.replace(special_token, "").strip()
-#         actions = [action.strip() for action in action_content.split(action_sep) if action.strip()]
+# actions = [action.strip() for action in action_content.split(action_sep) if action.strip()]
 #         if len(actions) > max_actions:
-#             actions = actions[:max_actions] #Only the first MAX_ACTIONS actions are kept in the rollout.
+# actions = actions[:max_actions] #Only the first MAX_ACTIONS actions are kept in the rollout.
 #             action_content = (" " + action_sep + " ").join(actions)
 
-#     llm_response = "<think>" + think_content.strip() + "</think>" + "<answer>" + action_content.strip() + "</answer>"
+# llm_response = "<think>" + think_content.strip() + "</think>" + "<answer>" +
+# action_content.strip() + "</answer>"
 #     return {
 #         "llm_raw_response": response,
 #         "llm_response": llm_response,

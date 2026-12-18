@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 from copy import deepcopy
 from contextlib import redirect_stderr, redirect_stdout
@@ -333,16 +333,6 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(set(study.write(target, values)['jobs']), set(values))
         self.assertEqual(json.loads((target/'matrix.json').read_text())['format'], study.FORMAT)
 
-    def normalized(self, value):
-        result = deepcopy(value)
-        result['budget'] = experiment.settings(result['budget'])
-        for key in ('official_root', 'model', 'encoder', 'isolation_config', 'isolation_receipt'):
-            result[key] = str((self.root/result[key]).resolve())
-        result['datasets'] = {key: str((self.root/name).resolve()) for key, name in result['datasets'].items()}
-        if 'contextual' in result:
-            result['contextual'] = stage.settings(result['contextual'])
-        return result
-
     def test_batch_launch_checks_every_frozen_configuration_before_starting(self):
         config = study_fixtures.StudyTests().config()
         self.write(self.root/'config.json', config)
@@ -350,7 +340,7 @@ class AuditTests(unittest.TestCase):
         for name, value in values.items():
             target = self.root/'runs/main'/name/'protocol.json'
             target.parent.mkdir(parents=True)
-            self.write(target, dict(config=self.normalized(value)))
+            self.write(target, study_fixtures.StudyTests().prepared_fixture(value, root=self.root))
         target = self.root/'runs/main/pace/seed42/protocol.json'
         frozen = json.loads(target.read_text(encoding='utf-8'))
         frozen['config']['budget']['learning_rate'] *= 10
@@ -368,7 +358,7 @@ class AuditTests(unittest.TestCase):
         values = study.matrix(config, seeds=[42], conditions=['evocond'])
         target = self.root/'runs/main/evocond/seed42/protocol.json'
         target.parent.mkdir(parents=True)
-        self.write(target, dict(config=self.normalized(values['evocond/seed42'])))
+        self.write(target, study_fixtures.StudyTests().prepared_fixture(values['evocond/seed42'], root=self.root))
         with patch.object(run, 'HERE', self.root), patch.object(run.subprocess, 'run') as launch, \
                 patch.object(experiment, 'prepare', return_value={'prepared': True}), \
                 patch.object(experiment, 'launch_spec', return_value=([], {})), redirect_stdout(io.StringIO()):

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import sys
 import os
@@ -24,7 +24,8 @@ from .hard import evaluation as hard_eval
 
 #         if isinstance(day.get("current_city"), dict):
 #             if "from" in day["current_city"] and "to" in day["current_city"]:
-#                 day_dict["current_city"] = f"from {day['current_city']['from']} to {day['current_city']['to']}"
+# day_dict["current_city"] = f"from {day['current_city']['from']} to
+# {day['current_city']['to']}"
 #             else:
 
 #                 day_dict["current_city"] = str(day["current_city"])
@@ -53,7 +54,7 @@ from .hard import evaluation as hard_eval
 #             meal_info = day.get(meal, "-")
 #             if isinstance(meal_info, dict):
 #                 cost_str = f"; Cost: {meal_info.get('cost', '')}" if "cost" in meal_info else ""
-#                 day_dict[meal] = f"{meal_info.get('name', '')}, {meal_info.get('city', '')}{cost_str}"
+# day_dict[meal] = f"{meal_info.get('name', '')}, {meal_info.get('city', '')}{cost_str}"
 #             else:
 #                 day_dict[meal] = str(meal_info)
 
@@ -73,7 +74,8 @@ from .hard import evaluation as hard_eval
 #         if isinstance(accom, dict):
 #             nights_str = f" for {accom.get('nights', '')} nights" if "nights" in accom else ""
 #             cost_str = f"; Cost: {accom.get('cost', '')}" if "cost" in accom else ""
-#             day_dict["accommodation"] = f"{accom.get('name', '')}, {accom.get('city', '')}{cost_str}{nights_str}"
+# day_dict["accommodation"] = f"{accom.get('name', '')}, {accom.get('city',
+# '')}{cost_str}{nights_str}"
 #         else:
 #             day_dict["accommodation"] = str(accom)
 
@@ -231,7 +233,8 @@ if __name__ == "__main__":
 #   {
 #     "day": 1,
 #     "current_city": "from Ithaca to Charlotte",
-#     "transportation": "Flight Number: F3633413, from Ithaca to Charlotte, Departure Time: 05:38, Arrival Time: 07:46",
+# "transportation": "Flight Number: F3633413, from Ithaca to Charlotte, Departure Time: 05:38,
+# Arrival Time: 07:46",
 #     "breakfast": "Nagaland's Kitchen, Charlotte",
 #     "attraction": "The Charlotte Museum of History, Charlotte",
 #     "lunch": "Cafe Maple Street, Charlotte",
@@ -251,7 +254,8 @@ if __name__ == "__main__":
 #   {
 #     "day": 3,
 #     "current_city": "from Charlotte to Ithaca",
-#     "transportation": "Flight Number: F3786167, from Charlotte to Ithaca, Departure Time: 21:42, Arrival Time: 23:26",
+# "transportation": "Flight Number: F3786167, from Charlotte to Ithaca, Departure Time: 21:42,
+# Arrival Time: 23:26",
 #     "breakfast": "Subway, Charlotte",
 #     "attraction": "Books Monument, Charlotte",
 #     "lunch": "Olive Tree Cafe, Charlotte",

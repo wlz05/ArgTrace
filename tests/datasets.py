@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Check split isolation and native evaluation contracts without model execution.
 from argparse import Namespace
@@ -77,6 +77,23 @@ class DatasetInterfacesTests(unittest.TestCase):
             for split, row in zip(paths, rows[:2]):
                 paths[split].write_text(json.dumps(self.normalized([row])[0])+'\n', encoding='utf-8')
             self.assertFalse(audit(paths)['disjoint'])
+    def test_record_identity_survives_prompt_and_group_changes(self):
+        rows = self.rows(2)
+        rows[0]['id'], rows[1]['id'] = 7, ' \uff17 '
+        with self.assertRaisesRegex(ValueError, 'unique'):
+            self.normalized(rows)
+        with tempfile.TemporaryDirectory() as folder:
+            paths = {'train': Path(folder)/'train.jsonl', 'test': Path(folder)/'test.jsonl'}
+            for path, row in zip(paths.values(), rows):
+                case = self.normalized([row])[0]
+                self.assertEqual(case['id'], str(row['id']))
+                path.write_text(json.dumps(case)+'\n', encoding='utf-8')
+            report = audit(paths)
+            self.assertFalse(report['disjoint'])
+            self.assertEqual(report['overlaps']['test:train']['ids'], 1)
+            rows[1]['id'] = '007'
+            paths['test'].write_text(json.dumps(self.normalized(rows)[1])+'\n', encoding='utf-8')
+            self.assertTrue(audit(paths)['disjoint'])
     def test_public_requests_hide_and_do_not_mutate_references(self):
         case = self.normalized()[0]
         public = public_case(case)

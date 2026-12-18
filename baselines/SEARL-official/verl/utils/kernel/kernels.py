@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 #
 # SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
@@ -82,7 +82,7 @@ class BackwardEnum:
     '\n    Enum for the backward method.\n    '
 
     _Total_Fuse_MN = (
-        0  # Fuse d_logits & d_hidden & d_weight, no intermediate storage, requires fp32 for d_hidden & d_weight
+        0  # Fuse gradients directly. Use FP32 for hidden and weight gradients.
     )
     _Total_Separate = 1  # Store d_logits, no special requirements for d_hidden & d_weight
     _Split_Dlogits_N = 2  # split d_logits along its N dimension, aka. vocab_size
@@ -165,7 +165,8 @@ def efficient_entropy_kernel_general_mainloop(
     _logprobs = tl.zeros((BLOCK_SIZE_M,), dtype=tl.float32)
     for n in range(0, num_pid_n):
         offs_bn = pid_n * vocab_per_split + n * BLOCK_SIZE_N + tl.arange(0, BLOCK_SIZE_N)
-        # weight_ptrs = weight_ptr + (offs_k[:, None] * stride_weight_k + offs_bn[None, :] * stride_weight_n)
+        # weight_ptrs = weight_ptr + (offs_k[:, None] * stride_weight_k + offs_bn[None, :] *
+        # stride_weight_n)
         weight_ptrs = weight_ptr + (offs_bn[:, None] * stride_weight_n + offs_k[None, :] * stride_weight_k)
 
         # iterate over K dimension
@@ -178,7 +179,7 @@ def efficient_entropy_kernel_general_mainloop(
                 other=0.0,
             )
             # _weight = tl.load(weight_ptrs,
-            #                   mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < (min(
+            # mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < (min(
             #                       (pid_n + 1) * vocab_per_split, vocab_size))),
             #                   other=0.0)
 
@@ -728,13 +729,15 @@ def efficient_entropy_backward_kernel_general_mainloop_MN(
     entropy_b = tl.load(entropy_b_ptrs, mask=offs_am < num_tokens, other=0.0)
 
     hidden_ptrs = hidden_ptr + (offs_am[:, None] * stride_hidden_m + offs_k[None, :] * stride_hidden_k)
-    # weight_ptrs = weight_ptr + (offs_k[:, None] * stride_weight_k + offs_bn[None, :] * stride_weight_n)
+    # weight_ptrs = weight_ptr + (offs_k[:, None] * stride_weight_k + offs_bn[None, :] *
+    # stride_weight_n)
     weight_ptrs = weight_ptr + (offs_bn[:, None] * stride_weight_n + offs_k[None, :] * stride_weight_k)
     labels_ptrs = labels_ptr + offs_am * stride_labels
     labels = tl.load(labels_ptrs, mask=offs_am < num_tokens, other=0)
 
     d_hidden_ptrs = d_hidden_ptr + offs_am[:, None] * stride_d_hidden_m + offs_k[None, :] * stride_d_hidden_k
-    # d_weight_ptrs = d_weight_ptr + offs_k[:, None] * stride_d_weight_k + offs_bn[None, :] * stride_d_weight_n
+    # d_weight_ptrs = d_weight_ptr + offs_k[:, None] * stride_d_weight_k + offs_bn[None, :] *
+    # stride_d_weight_n
     d_weight_ptrs = d_weight_ptr + offs_bn[:, None] * stride_d_weight_n + offs_k[None, :] * stride_d_weight_k
 
     logits = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)
@@ -745,7 +748,7 @@ def efficient_entropy_backward_kernel_general_mainloop_MN(
             other=0.0,
         )
         # _weight = tl.load(weight_ptrs,
-        #                   mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size),
+        # mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size),
         #                   other=0.0)
         _weight = tl.load(
             weight_ptrs,
@@ -782,7 +785,7 @@ def efficient_entropy_backward_kernel_general_mainloop_MN(
         # _d_weight = tl.dot(tl.trans(_hidden).to(tl.float32), d_logits)
         # tl.atomic_add(d_weight_ptrs,
         #               _d_weight,
-        #               mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size))
+        # mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size))
         _d_weight = tl.dot(d_logits.trans(), _hidden.to(tl.float32))
         tl.atomic_add(
             d_weight_ptrs,
@@ -791,7 +794,7 @@ def efficient_entropy_backward_kernel_general_mainloop_MN(
         )
 
         # _weight = tl.load(weight_ptrs,
-        #                   mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size),
+        # mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size),
         #                   other=0.0)
         # _d_hidden = tl.dot(d_logits, tl.trans(_weight).to(tl.float32))
         _weight = tl.load(
@@ -1142,7 +1145,8 @@ def efficient_entropy_backward_kernel_general_d_logits(
     entropy_b = tl.load(entropy_b_ptrs, mask=offs_am < num_tokens, other=0.0)
 
     hidden_ptrs = hidden_ptr + (offs_am[:, None] * stride_hidden_m + offs_k[None, :] * stride_hidden_k)
-    # weight_ptrs = weight_ptr + (offs_k[:, None] * stride_weight_k + offs_bn[None, :] * stride_weight_n)
+    # weight_ptrs = weight_ptr + (offs_k[:, None] * stride_weight_k + offs_bn[None, :] *
+    # stride_weight_n)
     weight_ptrs = weight_ptr + (offs_bn[:, None] * stride_weight_n + offs_k[None, :] * stride_weight_k)
     labels_ptrs = labels_ptr + offs_am * stride_labels
     labels = tl.load(labels_ptrs, mask=offs_am < num_tokens, other=0)
@@ -1155,7 +1159,7 @@ def efficient_entropy_backward_kernel_general_d_logits(
             other=0.0,
         )
         # _weight = tl.load(weight_ptrs,
-        #                   mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size),
+        # mask=(offs_k[:, None] < hidden_size - k * BLOCK_SIZE_K) & (offs_bn[None, :] < vocab_size),
         #                   other=0.0)
         _weight = tl.load(
             weight_ptrs,

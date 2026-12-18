@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -207,7 +207,8 @@ class FSDPCheckpointManager(BaseCheckpointManager):
                     log_with_rank(f"Saved extra_state to {os.path.abspath(extra_path)}", rank=self.rank, logger=logger)
 
         if self.rank == 0:
-            # Save HF tokenizer/processor and model config on rank 0 to huggingface/ directory, no matter whether
+            # Save HF tokenizer/processor and model config on rank 0 to huggingface/ directory, no matter
+            # whether
             # huggingface model is requested to be saved or not.
 
             if fsdp_version(self.model) == 1:

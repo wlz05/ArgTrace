@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 '\nAndroidEnv\n==========\n\nA lightweight Android GUI RL environment that talks to a remote emulator\nvia REST (`/reset`, `/step`, `/close`) and evaluates rewards with an LLM.\n\nKey features\n------------\n* Multimodal observation: <image> + task instruction + formatting guide.\n* Single-step and episode-level rewards provided by `RewardEvaluator`\n  (PRM = process reward, ORM = outcome reward).\n* Self-logging of screenshots / metadata for offline inspection.\n\n'
 from __future__ import annotations
@@ -470,15 +470,18 @@ class AndroidEnv(BaseEnv):
 
     # def save_rollout_to_disk(self):
     #     if not self.rollout_id or not self.step_data_list:
-    #         print(f"[WARNING] {self.task_name}_{self.rollout_id}_{self.device_id}No rollout_id or step data to save.")
+    # print(f"[WARNING] {self.task_name}_{self.rollout_id}_{self.device_id}No rollout_id or step
+    # data to save.")
     #         return
 
     #     save_path = os.path.join(self.cache_dir, f"{self.task_name}_{self.rollout_id}.parquet")
     #     try:
-    #         print(f"{self.task_name}_{self.rollout_id}_{self.device_id}[SAVE] Saving rollout to {save_path} with {len(self.step_data_list)} steps")
+    # print(f"{self.task_name}_{self.rollout_id}_{self.device_id}[SAVE] Saving rollout to
+    # {save_path} with {len(self.step_data_list)} steps")
     #         save_base64_images_to_parquet(self.step_data_list, save_path)
     #     except Exception as e:
-    #         print(f"[ERROR] {self.task_name}_{self.rollout_id}_{self.device_id}Failed to save rollout: {e}")
+    # print(f"[ERROR] {self.task_name}_{self.rollout_id}_{self.device_id}Failed to save rollout:
+    # {e}")
     def save_rollout_to_disk(self):
         if not self.rollout_id or not self.step_data_list:
             print(f"[WARNING] {self.task_name}_{self.rollout_id}_{self.device_id} No rollout_id or step data to save.")

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -113,7 +113,8 @@ class ExternalRayDistributedExecutor(Executor):
             sent_method = pickle.dumps(method)
         del method
 
-        # ~3ms overhead per schedule step due to SchedulerOutput/ModelRunnerOutput serialization/deserialization.
+        # ~3ms overhead per schedule step due to SchedulerOutput/ModelRunnerOutput
+        # serialization/deserialization.
         outputs = ray.get(
             [worker.execute_method.remote(sent_method, *args, **(kwargs or {})) for worker in self.workers]
         )

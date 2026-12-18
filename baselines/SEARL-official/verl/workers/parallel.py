@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -379,9 +379,12 @@ class ActorRolloutRefWorker(MegatronWorker, DistProfilerExtension):
             # model_runner would check CUDA device capability.
             # However, due to verl's setting, the main process of ray can not find any CUDA device, which would
             # potentially lead to: "RuntimeError: No CUDA GPUs are available".
-            # For this reason, sharding_manager.__init__ should not import FSDPSGLangShardingManager and we import it
+            # For this reason, sharding_manager.__init__ should not import FSDPSGLangShardingManager and we
+            # import it
             # here use the abs path.
-            # check: https://github.com/sgl-project/sglang/blob/00f42707eaddfc2c0528e5b1e0094025c640b7a0/python/sglang/srt/layers/quantization/fp8_utils.py#L76
+            # check:
+            # sgl-project/sglang at 00f42707eaddfc2c0528e5b1e0094025c640b7a0
+            # python/sglang/srt/layers/quantization/fp8_utils.py#L76
             from verl.workers.sharding_manager.parallel import MegatronSGLangShardingManager
 
             infer_tp = self.config.rollout.tensor_model_parallel_size
@@ -945,7 +948,8 @@ class CriticWorker(MegatronWorker, DistProfilerExtension):
                 use_distributed_optimizer=self.config.megatron.use_distributed_optimizer,
                 override_ddp_config=override_ddp_config,
             )
-        # note that here critic_module will be a list to be compatible with the construction of interleaved pp (vpp).
+        # note that here critic_module will be a list to be compatible with the construction of
+        # interleaved pp (vpp).
         # but here, we do not use pp (vpp) yet. For simplicity, we remove the list
         # critic_module = nn.ModuleList(critic_module)
 
@@ -1204,7 +1208,8 @@ class RewardModelWorker(MegatronWorker, DistProfilerExtension):
                 wrap_with_ddp=False,
                 use_distributed_optimizer=self.config.megatron.use_distributed_optimizer,
             )
-            # note that here reward_model will be a list to be compatible with the construction of interleaved pp (vpp)
+            # note that here reward_model will be a list to be compatible with the construction of
+            # interleaved pp (vpp)
             # but here, we do not use pp (vpp) yet. For simplicity, we remove the list
             # reward_model = nn.ModuleList(reward_model)
 

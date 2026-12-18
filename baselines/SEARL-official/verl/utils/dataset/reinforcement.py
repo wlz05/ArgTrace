@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2023-2024 SGLang Team
@@ -244,7 +244,9 @@ class RLHFDataset(Dataset):
                 images = [process_image(image) for image in row_dict.pop(self.image_key)]
 
                 # due to the image key is "image" instead of "images" in vllm, we need to use "image" here
-                # link: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205
+                # link:
+                # vllm-project/vllm at 3c545c0c3b98ee642373a308197d750d0e449403
+                # vllm/multimodal/parse.py#L205
                 multi_modal_data["image"] = images
 
             videos = None
@@ -252,7 +254,9 @@ class RLHFDataset(Dataset):
                 videos = [process_video(video) for video in row_dict.pop(self.video_key)]
 
                 # due to the video key is "video" instead of "videos" in vllm, we need to use "video" here
-                # link: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205
+                # link:
+                # vllm-project/vllm at 3c545c0c3b98ee642373a308197d750d0e449403
+                # vllm/multimodal/parse.py#L205
                 multi_modal_data["video"] = [video.numpy() for video in videos]
 
             model_inputs = self.processor(text=[raw_prompt], images=images, videos=videos, return_tensors="pt")
@@ -281,8 +285,10 @@ class RLHFDataset(Dataset):
             else:
 
                 raw_prompt = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
-            #raw_prompt = self.env_object.tool_manager.get_prompt(messages, self.tokenizer, mode='initial', add_generation_prompt=True)
-            # raw_prompt = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+            # raw_prompt = self.env_object.tool_manager.get_prompt(messages, self.tokenizer, mode='initial',
+            # add_generation_prompt=True)
+            # raw_prompt = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True,
+            # tokenize=False)
             model_inputs = self.tokenizer(raw_prompt, return_tensors="pt", add_special_tokens=False)
             input_ids = model_inputs.pop("input_ids")
             attention_mask = model_inputs.pop("attention_mask")

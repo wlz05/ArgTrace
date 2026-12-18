@@ -1,4 +1,4 @@
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 **ArgTrace** identifies which earlier tool result can supply a later argument. Successful traces can remain ambiguous even when they recur. ArgTrace records which sources each question rules out. It suggests a source only when the same candidate survives alone after removing any one question and its value is distinguishable in the current execution.
 
@@ -24,17 +24,17 @@ The `identification` suite keeps tools in semantic order. The [stage controller]
 
 **Visibility.** Fix a consumer version $c$ and required argument $s$. For each successful, registered consumer call $i$ in a successful training episode, the decision frontier $f_i$ counts the calls already visible, indexed from zero. Call $j$ used version $v_j$ and returned $y_j$. The predicate $\mathrm{ok}_j(p)$ requires a known version, a successful call and an available scalar result at JSON Pointer $p$. The predicate $\chi_s$ checks the input contract and the observed literal's scalar type $\kappa$.
 
-$$
+```math
 \begin{aligned}
 L_i(v,p) &= \{j<f_i \mid v_j=v,\ \mathrm{ok}_j(p)\},\\
 V_i(p) &= \{v \mid \exists j\in L_i(v,p),\ \chi_s(y_j[p])=1\}.
 \end{aligned}
 \tag{1}
-$$
+```
 
 **Eligibility.** Each compatible producer must resolve to a single call $j_v$ at that path. Let $h$ be the canonical JSON hash and $\mathcal H_j^{\mathrm{in}}$ the set of hashes of scalar inputs to call $j$. Reject the entire group if any producer fails the checks below. Dropping one ambiguous rival could create a spurious unique match.
 
-$$
+```math
 \begin{gathered}
 \lvert V_i(p)\rvert\ge 2,\\
 \forall v\in V_i(p),\quad
@@ -44,29 +44,29 @@ h(y_{j_v}[p])\notin \mathcal H_{j_v}^{\mathrm{in}}.
 \end{cases}
 \end{gathered}
 \tag{2}
-$$
+```
 
 **Literal matching.** Keep versions in prefix order as $\mathbf V_g$. The group key is $g=(c,p,s,\kappa,\mathbf V_g)$ and $V_g$ denotes the underlying set. For a required field with no explicit binding, match its integer, floating-point or nonblank string argument $a_i$ against the candidate outputs.
 
-$$
+```math
 \begin{aligned}
 x_{i,v} &= y_{j_v}[p],\\
 A_i(g) &= \{v\in V_g \mid h(x_{i,v})=h(a_i)\}.
 \end{aligned}
 \tag{3}
-$$
+```
 
 An all-equal match excludes nobody. A partial match can exclude rivals without naming a unique source. An empty match contradicts every fixed source in the group. Direct input echoes are filtered, but a shared input can still cause two outputs to agree.
 
 **Base questions.** Let $I(g)$ index the group's eligible observations and $I_q(g)$ those from base question $q$. Repeated rollouts can narrow one question's set without creating independent questions.
 
-$$
+```math
 \begin{aligned}
 Q_g &= \{q \mid I_q(g)\ne\varnothing\},\\
 S_q(g) &= \bigcap_{i\in I_q(g)} A_i(g).
 \end{aligned}
 \tag{4}
-$$
+```
 
 An intersection over an empty family is $V_g$ throughout.
 
@@ -74,17 +74,17 @@ An intersection over an empty family is $V_g$ throughout.
 
 For each producer $v$, collect the distinct questions that exclude it. A single-deletion test only needs to distinguish zero, one and at least two exclusions.
 
-$$
+```math
 \begin{aligned}
 E_g(v) &= \{q\in Q_g \mid v\notin S_q(g)\},\\
 d_g(v) &= \min\{2,\lvert E_g(v)\rvert\}.
 \end{aligned}
 \tag{5}
-$$
+```
 
 The streaming update starts with $W_0(v)=\varnothing$. Let $q(i)$ denote the base question hash. The operator $\operatorname{First}_2$ retains the two smallest distinct hashes, or all available hashes if fewer.
 
-$$
+```math
 \begin{aligned}
 U_i(v) &=
 \begin{cases}
@@ -94,41 +94,41 @@ U_i(v) &=
 W_i(v) &= \operatorname{First}_2\!\bigl(W_{i-1}(v)\cup U_i(v)\bigr).
 \end{aligned}
 \tag{6}
-$$
+```
 
 After $n$ observations, $|W_n(v)|=d_g(v)$ regardless of arrival order. Inserting another hash cannot bring a discarded larger hash back into the first two. With $m$ producers, each group stores at most $2m$ exclusion hashes plus a singleton mask and bounded metadata. Evidence storage is $O(m)$ per group.
 
 Assume one fixed producer supplies the argument by direct copying. The viable versions are precisely the ones never excluded.
 
-$$
+```math
 \begin{aligned}
 C_g &= \bigcap_{q\in Q_g} S_q(g)\\
     &= \{v\in V_g \mid d_g(v)=0\}.
 \end{aligned}
 \tag{7}
-$$
+```
 
 An empty set signals a conflict. Multiple survivors leave the source unresolved. **Deleting a question restores exactly the rivals excluded by that question alone.** Remove all rollouts of question $q$ together to obtain $C_g^{(-q)}$.
 
-$$
+```math
 \begin{aligned}
 C_g^{(-q)}
     &= \bigcap_{r\in Q_g\setminus\{q\}} S_r(g)\\
     &= C_g\cup\{v\in V_g \mid E_g(v)=\{q\}\}.
 \end{aligned}
 \tag{8}
-$$
+```
 
 For a fixed group with $C_g=\{u\}$, the same unique version survives every single-question deletion if and only if each rival has at least two distinct exclusion witnesses. The default readout returns $\bot$ when it abstains.
 
-$$
+```math
 \widehat v_{\mathrm{stable}}(g)=
 \begin{cases}
 u & C_g=\{u\},\ \min_{v\ne u}d_g(v)=2,\\
 \bot & \text{otherwise}.
 \end{cases}
 \tag{9}
-$$
+```
 
 **Proof.** A unique survivor means every rival has at least one exclusion. If a rival has exactly one, (8) restores it on deletion of that question. With at least two per rival, the added set in (8) is always empty. This argument fixes the group and deletes evidence only. It gives no guarantee about retraining, capacity changes or correctness on future tasks. [The regression test](tests/transitions.py) checks the compact rule against exhaustive deletion.
 
@@ -136,27 +136,27 @@ $$
 
 The controls share the evidence in (1)–(7). Let $J_g$ index observations that individually identify a single source. Intersecting these matches checks whether they agree. With no such observations $D_g=V_g$.
 
-$$
+```math
 \begin{aligned}
 J_g &= \{i\in I(g) \mid \lvert A_i(g)\rvert=1\},\\
 D_g &= \bigcap_{i\in J_g} A_i(g).
 \end{aligned}
 \tag{10}
-$$
+```
 
 The `gated` control also requires an all-equal observation from a different base question. Let $F_g$ index all-equal observations.
 
-$$
+```math
 \begin{aligned}
 F_g &= \{i\in I(g) \mid A_i(g)=V_g\},\\
 B_g &= \mathbf{1}\bigl[\exists (i,j)\in F_g\times J_g:\ q(i)\ne q(j)\bigr].
 \end{aligned}
 \tag{11}
-$$
+```
 
 Write $\operatorname{one}(S,P)$ for the sole element of $S$ if $S$ is a singleton and $P$ holds. Otherwise return $\bot$. An omitted predicate is true. Compare these three controls with `stable` in (9).
 
-$$
+```math
 \begin{aligned}
 \widehat v_{\mathrm{gated}}(g)
     &= \operatorname{one}(D_g,\, B_g=1),\\
@@ -166,7 +166,7 @@ $$
     &= \operatorname{one}(C_g).
 \end{aligned}
 \tag{12}
-$$
+```
 
 | Comparison | What changes | What to measure |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ The four readouts share the actor, training history, confirmed links, retained g
 
 **Live check.** Semantic retrieval exposes up to $K$ tools. For a visible consumer, let $u=\widehat v_\pi(g)$ be the winner under readout $\pi$. Rebuild the ordered producer group on prefix $H$ using the stored type and current input contract. Compute $M_H(u)$ only after a winner exists and the ordered versions match.
 
-$$
+```math
 \begin{aligned}
 M_H(u) &= \{v\in V_g \mid h(x_{H,v})=h(x_{H,u})\},\\[2pt]
 \operatorname{admit}_\pi(g,H)
@@ -191,11 +191,11 @@ M_H(u) &= \{v\in V_g \mid h(x_{H,v})=h(x_{H,u})\},\\[2pt]
 &\quad{}\land M_H(u)=\{u\}.
 \end{aligned}
 \tag{13}
-$$
+```
 
 **Reference construction.** For the published groups $\mathcal B_{c,s}$ targeting field $s$, let $\ell_H(g)$ be the current call ID of the winner and $p_g$ the result path. Deduplicate proposals by call ID and path. No historical result value is copied into a new episode.
 
-$$
+```math
 \begin{aligned}
 \mathcal A_s(H)
     &= \{g\in\mathcal B_{c,s} \mid \operatorname{admit}_\pi(g,H)\},\\
@@ -203,11 +203,11 @@ $$
     &= \{(\ell_H(g),p_g) \mid g\in\mathcal A_s(H)\}.
 \end{aligned}
 \tag{14}
-$$
+```
 
 **Field priority.** Let $\mathcal E_s$ be the set of eligible confirmed references and $\mathcal P_s$ the proposals in (14). Follow the required-field order $\prec$ in the tool schema.
 
-$$
+```math
 \begin{aligned}
 T_E &= \{s \mid \lvert\mathcal E_s\rvert=1\},\\
 T_P &= \{s \mid \mathcal E_s=\varnothing,\ \lvert\mathcal P_s\rvert=1\},\\[3pt]
@@ -219,7 +219,7 @@ s^\star &=
 \end{cases}
 \end{aligned}
 \tag{15}
-$$
+```
 
 A field with conflicting confirmed references cannot fall back to a proposal. If $s^\star=\bot$, the tool receives no hint. Otherwise the actor can use or decline the single suggested `__searl_result_ref__` with its live `call_id` and `path`. The runtime resolves the chosen reference and checks the consumer contract.
 
@@ -229,13 +229,13 @@ Vary retrieval depth $K$ and per-consumer memory capacity $L$ independently. The
 
 Freeze the checkpoint, prefix, consumer $F_c$ and other arguments $a_{-s}$. Independently review the correct value $a_s^+$, a same-type decoy $a_s^-$ and the output predicate $\mathcal O_q$. Both isolated calls must succeed and replaying the natural argument must reproduce the original result. Among these valid replays, define
 
-$$
+```math
 \begin{aligned}
 z_q^\pm &= \mathcal O_q\!\bigl(F_c(a_{-s},a_s^\pm)\bigr),\\
 \operatorname{sensitive}(q) &\iff (z_q^+,z_q^-)=(1,0).
 \end{aligned}
 \tag{16}
-$$
+```
 
 The pair $(1,1)$ is invariant under the predicate. Record unreachable calls, failed executions, changed natural results and failed positive controls separately. On sensitive questions, select from every compatible source for the reviewed slot in the prefix before looking up the labels. Count correct choices, decoys, other sources and abstentions separately. Report coverage over all sensitive questions and conditional rates over actual choices. Leave ratios undefined for empty denominators.
 
@@ -670,22 +670,22 @@ ArgTrace separates the evidence used to propose a tool combination from the cred
 
 **Conditional reconstruction.** For compatible historical samples, let $\omega_{hs}(c)$ combine the context kernel, age decay, and within-question normalization. The signed edge is
 
-$$
+```math
 w_{uv}(c)
 = \frac{\sum_{h,s}\omega_{hs}(c)\,y_{hs}}
        {\kappa+\sum_{h,s}\omega_{hs}(c)}.
-$$
+```
 
 [relations.estimate](control/relations.py) returns the signed numerator, conditional mass, effective support, and resulting edge weight. Samples from the same base question share its event weight. This quantity describes observed relation support; [mixing.py](control/mixing.py) uses it to propose lists, while the teacher learns their execution value.
 
 **Current-actor adoption.** Action $a_0$ is the semantic payload among the distinct serialized lists. With terminal correctness $Y$, measured actor, tool, and retrieval cost $C$, fixed cost scale $C_0$, and penalty $\lambda_C$, the learning target is
 
-$$
+```math
 \begin{aligned}
 R &= Y-\lambda_C\min\{C/C_0,1\}, \\
 A_e(x,a) &= Q_e(x,a)-Q_e(x,a_0).
 \end{aligned}
-$$
+```
 
 At the one preselected randomized point, the logged probability $p_i(a)$ and an independently fitted reward head $m_i$ give
 
@@ -705,29 +705,29 @@ At the one preselected randomized point, the logged probability $p_i(a)$ and an 
 
 **Adoption update.** For frozen deployed teacher $T_e$ and candidate $\nu$, write their probability difference as $\Delta_i(a)$. The held-out contrast is
 
-$$
+```math
 \begin{aligned}
 \Delta_i(a) &= \nu(a\mid x_i)-T_e(a\mid x_i), \\
 Z_i &= \sum_a\Delta_i(a)\,\widehat A_i(a).
 \end{aligned}
-$$
+```
 
 Because $\sum_a\Delta_i(a)=0$, replacing centered advantages with uncentered DR values leaves the contrast unchanged. Phase reports expose both teachers' semantic-relative means in the adoption_evidence field and verify that their difference equals the reported mean contrast. Both means include every independent held-out base question, including zero contributions from unreached or collapsed choices. They estimate the marked-point effect under the frozen continuation.
 
 For $N$ held-out questions and marking horizon $H$, the default studentized rule uses
 
-$$
+```math
 \begin{aligned}
 G_L &= H\left(\overline Z-z_{1-\beta_e}\frac{s_Z}{\sqrt N}\right), \\
 C_H &= (1+\lambda_C)H(H-1).
 \end{aligned}
-$$
+```
 
 [bandit.confidence](control/bandit.py) sets $\delta=0$ when evaluation is ineligible or $G_L\le0$. Otherwise, the step is $\min\{\delta_{\max},G_L/(2C_H)\}$, using $\delta_{\max}$ when $C_H=0$. The deployed teacher is the mixture
 
-$$
+```math
 T_{e,\delta}=(1-\delta)T_e+\delta\nu.
-$$
+```
 
 The normal rule has asymptotic coverage; the separately configured Bernstein control uses its global finite-sample envelope. [stage.py](control/stage.py) deploys the accepted teacher only on the actor, bank, encoder, and geometry fingerprint used for that evaluation. A new execution basis starts with semantic presentation and new adoption feedback.
 
@@ -877,7 +877,9 @@ Replace the source identity and pointers with inspected values, then add the val
 
 The native Parquet loader uses the [SEARL/verl dataset path](baselines/SEARL-official/verl/utils/dataset/reinforcement.py): local files are read directly, remote files use the loader's local cache, and prompts are tokenized with the actor tokenizer. The loader cache defaults to `cache/verl/rlhf`; each experiment keeps its GraphRAG cache under its runtime directory. Training trajectories are generated online with the current actor and tool inventory. Reusing prepared input files does not reuse an earlier actor's rollouts. A paired checkpoint restores the data iterator along with the actor and memory state.
 
-For additional task-grouped exports, [partition.py](partition.py) preserves declared benchmark membership by default and accepts explicitly requested grouped research splits. Group identifiers use NFKC normalization and trimmed text, so numeric `7` and text `"7"` identify the same group. All records are checked against the JSONL reader's limits before output begins. Each split streams into a temporary file with an incremental checksum and is published after the complete write; `split_manifest.json` follows the completed split files. After an interruption without that manifest, retain the partial directory and prepare a fresh export.
+For additional task-grouped exports, [partition.py](partition.py) preserves declared benchmark membership by default and accepts explicitly requested grouped research splits. [leakage.py](leakage.py) checks record IDs, groups and normalized prompts across files. The comparison uses trimmed NFKC text for record and group IDs, so numeric `7` and text `"7"` match. Exported record IDs retain their original spelling. This check cannot identify arbitrary paraphrases.
+
+The exporter checks all records against the JSONL reader's limits before writing. It publishes each file after completing its checksum and writes `split_manifest.json` last. After an interruption without that manifest, retain the partial directory and prepare a fresh export.
 
 Arrange local artifacts as follows:
 
@@ -1302,7 +1304,6 @@ The comparison targets the learning trajectory of the same actor family. [REM](h
 ## Acknowledgments
 
 The dynamic tool environment and distributed training runtime build on [SEARL](https://github.com/circles-post/SEARL) and [verl](https://github.com/volcengine/verl). Third-party source retains its original copyright notices and licenses.
-
 
 <details>
 <summary>Apache 2.0 license for the adapted SEARL and verl sources</summary>

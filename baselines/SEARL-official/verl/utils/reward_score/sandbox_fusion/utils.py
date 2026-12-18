@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2025 Bytedance Ltd. and/or its affiliates
 #
@@ -286,7 +286,8 @@ def _process_single_case(
                 result_status = -4
             # Run failed or timed out
             elif run_result:
-                # Modified condition: Check for TimeLimitExceeded OR (Finished with non-zero exit code) OR Error status
+                # Modified condition: Check for TimeLimitExceeded OR (Finished with non-zero exit code) OR Error
+                # status
                 is_runtime_error = (
                     metadata["run_status"] == "TimeLimitExceeded"
                     or metadata["run_status"] == "Error"

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2025 Bytedance Ltd. and/or its affiliates
 # Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
@@ -17,7 +17,8 @@
 # limitations under the License.
 
 # there is some bug in mcore 0.12, so we need to patch it
-# 1. `get_query_key_value_tensors` in `multi_latent_attention.py` works wrong when packed_seq_params is not None
+# 1. `get_query_key_value_tensors` in `multi_latent_attention.py` works wrong when
+# packed_seq_params is not None
 
 def apply_patch():
     import torch

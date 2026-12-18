@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import re
 import sys
@@ -370,7 +370,9 @@ def compute_score_baseline(solution_str: str, ground_truth: Any, extra_info: Opt
     valid_template, reason = validate_format_baseline(response)
 
     if not valid_template:
-        # print(f"--------------------------------bad format: {reason}--------------------------------\nsolution_str: {solution_str}, ground_truth: {ground_truth}")
+        # print(f"--------------------------------bad format:
+        # {reason}--------------------------------\nsolution_str: {solution_str}, ground_truth:
+        # {ground_truth}")
         # result["score"] = -1
         # result["reason"] = f"bad format: {reason}"
         # return result["score"]

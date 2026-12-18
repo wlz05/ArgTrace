@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2025 Bytedance Ltd. and/or its affiliates
 # Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
@@ -192,7 +192,8 @@ class Qwen2_5VLModel(MegatronModule):
                 )
 
             # If running inference, the language model KV cache will be updated for image token positions.
-            # Here we store the image tokens sequence length, which can be used as an offset to the KV cache later.
+            # Here we store the image tokens sequence length, which can be used as an offset to the KV cache
+            # later.
             if inference_params is not None:
                 raise NotImplementedError()
                 # inference_params.key_value_memory_dict["image_tokens_count"] = (

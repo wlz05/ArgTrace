@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Reserve native evaluation hooks without executing generated code on the host.
 from __future__ import annotations
@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 import logging
 import math
+import unicodedata
 from control.isolation import SandboxInfrastructureError
 from control.contracts import publish, publish_chunks, strict_json
 from catalogue import benchmark, pinned_revision, relative_path
@@ -23,6 +24,10 @@ class NativeEvaluator(ABC):
         raise NotImplementedError("Use the benchmark's native evaluator; no generic answer-match fallback")
 def load_cases(path):
     return checked(list(read_rows(path, 'jsonl')))
+def case_identity(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Cases need unique nonempty string IDs")
+    return unicodedata.normalize("NFKC", value).strip()
 def checked(cases):
     if not isinstance(cases, (list, tuple)) or not cases:
         raise ValueError('Require a nonempty list of scheduled evaluation cases')
@@ -30,9 +35,10 @@ def checked(cases):
     for case in cases:
         if not isinstance(case, dict) or set(case) != {"id", "prompt", "context", "reference", "group", "group_keys"}:
             raise ValueError("Use normalized dataset_split records")
-        if not isinstance(case["id"], str) or not case["id"].strip() or case["id"] in ids:
+        key = case_identity(case["id"])
+        if key in ids:
             raise ValueError("Cases need unique nonempty string IDs")
-        ids.add(case["id"])
+        ids.add(key)
         normalized_question(case["prompt"])
         if not isinstance(case["group"], str) or not case["group"]:
             raise ValueError("Every case needs an independent group identity")

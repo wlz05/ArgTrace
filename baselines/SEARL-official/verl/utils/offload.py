@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2025 Bytedance Ltd. and/or its affiliates
 # Copyright (c) 2022-2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
@@ -502,7 +502,8 @@ def enable_activation_offloading(model, strategy, enable_ckpt=False):
     if enable_ckpt:
         # The implementation of activation checkpointing in transformers library is incompatible with
         # activation offloading,
-        # so it will be disabled, but this implementation supports another version of activation checkpointing, so that
+        # so it will be disabled, but this implementation supports another version of activation
+        # checkpointing, so that
         # these two features can be enabled at the same time.
         for module in model.modules():
             if hasattr(module, "gradient_checkpointing_disable"):

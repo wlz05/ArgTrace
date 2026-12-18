@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 from __future__ import annotations
 from copy import deepcopy
@@ -65,6 +65,21 @@ class PolicyDataTest(unittest.TestCase):
             rows[1]["rollout"] = 0
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             self.load([True, False], mutate)
+    def test_relabeling_one_trace_does_not_create_an_independent_rollout(self):
+        def mutate(rows):
+            rows[1] = dict(deepcopy(rows[0]), rollout=1)
+        with self.assertRaisesRegex(ValueError, "overlapping trace"):
+            self.load([True, False], mutate)
+    def test_adjacent_trace_ranges_are_independent(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result, trace = self.episode(Path(folder))
+            raw = trace.read_bytes()
+            trace.write_bytes(raw + raw)
+            rows = [episode_record(result, trace, i*len(raw), (i+1)*len(raw), "evocond",
+                "q17/none", i, "model", "tokenizer", "a"*64) for i in range(2)]
+            path = Path(folder)/'rollouts.jsonl'
+            path.write_text(''.join(json.dumps(row)+'\n' for row in rows), encoding='utf-8')
+            self.assertEqual(load_rollouts(path, "evocond", "model", "tokenizer")[1]["rollouts"], 2)
     def test_mixed_sources_are_rejected(self) -> None:
         def mutate(rows):
             rows[1]["query_sha256"] = "b"*64
@@ -112,10 +127,13 @@ class PolicyDataTest(unittest.TestCase):
 
     def test_malformed_trace_events_and_attempts_are_not_coerced(self):
         valid = {'prompt_ids': [1], 'completion_ids': [2], 'accepted': True}
-        invalid = [None, {}, [valid], [{**valid, 'accepted': 'true'}],
+        invalid = [None, {}, [], valid, [valid, valid], [{**valid, 'accepted': 'true'}],
             [{key: value for key, value in valid.items() if key != 'accepted'}],
             [valid, {**valid, 'accepted': False, 'prompt_ids': [True]}]]
         with tempfile.TemporaryDirectory() as folder:
+            event = {'action': 'state_training_observation', 'policy_attempts': [valid]}
+            result, trace = self.episode(Path(folder), [event])
+            self.assertEqual(self.record(result, trace)['turns'], [valid])
             for attempts in invalid:
                 with self.subTest(attempts=attempts), self.assertRaises(ValueError):
                     result, trace = self.episode(Path(folder),

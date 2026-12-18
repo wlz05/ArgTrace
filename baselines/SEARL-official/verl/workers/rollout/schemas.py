@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2023-2024 SGLang Team
 # Copyright 2025 ModelBest Inc. and/or its affiliates
@@ -519,7 +519,8 @@ class AsyncRolloutRequest(BaseModel):
         self.state = AsyncRolloutRequestStateEnum.COMPLETED
         self.reward_scores = reward_scores
 
-        # In case we failed to generate the assistant message and the generation prompt ids were already added to
+        # In case we failed to generate the assistant message and the generation prompt ids were already
+        # added to
         # input_ids, remove them from the end of input_ids
         if self.input_ids[..., -self.generation_prompt_ids.shape[-1] :].eq(self.generation_prompt_ids).all():
             self.input_ids = self.input_ids[..., : -self.generation_prompt_ids.shape[-1]]

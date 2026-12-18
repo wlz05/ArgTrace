@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -87,7 +87,8 @@ class MegatronModelMerger(BaseModelMerger):
 
     def __init__(self, config: ModelMergerConfig):
         super().__init__(config)
-        # Currently we use only 1 rank to merge the dist_ckpt, we will move to multi-process save shortly afterwards
+        # Currently we use only 1 rank to merge the dist_ckpt, we will move to multi-process save
+        # shortly afterwards
         if "WORLD_SIZE" not in os.environ:
             os.environ["RANK"] = "0"
             os.environ["LOCAL_RANK"] = "0"

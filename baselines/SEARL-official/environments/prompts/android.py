@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 PROMPT_PREFIX = '\nYou are a smartphone assistant. Use the current screenshot, task instruction, and completed steps to determine the next action.\n\nChoose one action using these schemas:\n1. {"action_type": "click", "action_position": [x, y]} - Click a screen position.\n2. {"action_type": "type", "action_info": "<text_input>", "action_position": [x, y]} - Enter text.\n3. {"action_type": "scroll", "action_info": "up/down/left/right", "action_position": [x, y]} - Scroll the screen.\n4. {"action_type": "navigate_back"} - Return to the previous page.\n5. {"action_type": "navigate_home"} - Return to the home screen.\n6. {"action_type": "wait"} - Pause briefly.\n7. {"action_type": "enter"} - Press Enter.\n8. {"action_type": "complete"} - Mark the task complete.\n9. {"action_type": "impossible"} - Mark the task currently impossible.\n\nReturn exactly this format:\n<think>Your reasoning</think>\n<answer>{"action_type": ..., ...}</answer>\n'
 
@@ -42,15 +42,19 @@ PROMPT_PREFIX = '\nYou are a smartphone assistant. Use the current screenshot, t
 #     "Wrong (do NOT use this format):\n"
 #     "<answer>{\"action_type\": \"click\", \"x\": [240, 1020]}</answer>\n"
 #     "Explanation: Do not put x and y together in a list. Use separate fields \"x\" and \"y\"."
-#     "Do NOT use x2/y2 coordinates in any action. All actions should use only x and y (for clicks, long_press, etc) or direction (for scroll). Actions like swipe are NOT supported."
+# "Do NOT use x2/y2 coordinates in any action. All actions should use only x and y (for clicks,
+# long_press, etc) or direction (for scroll). Actions like swipe are NOT supported."
 # )
 
 # FORMAT_CONFIGS = {
 #     "free_think": {
 #     "format": "<think>...</think><answer>...</answer>",
-#     "description": "Provide your reasoning process followed by a JSON-formatted Android action as your answer. "
-#                    "Use separate fields for coordinates: 'x' and 'y'. DO NOT use 'position': [x, y].",
-#     "example": "<think>The user wants to open Gmail. Based on the current screenshot, I can see the Gmail app icon located at coordinates (240, 1020). I will click on that icon to launch the app.</think>\n"
+# "description": "Provide your reasoning process followed by a JSON-formatted Android action as
+# your answer. "
+# "Use separate fields for coordinates: 'x' and 'y'. DO NOT use 'position': [x, y].",
+# "example": "<think>The user wants to open Gmail. Based on the current screenshot, I can see
+# the Gmail app icon located at coordinates (240, 1020). I will click on that icon to launch the
+# app.</think>\n"
 #                "<answer>{\"action_type\": \"click\", \"x\": 240, \"y\": 1020}</answer>"
 # },
 # "default": {
@@ -60,11 +64,18 @@ PROMPT_PREFIX = '\nYou are a smartphone assistant. Use the current screenshot, t
 #     "example": "<answer>{\"action_type\": \"click\", \"x\": 100, \"y\": 200}</answer>"
 # },
 # "grounding": {
-#     "description": "You should first give your thought process with your observation and reasoning, and finally your answer.\n"
-#                    "The observation should be described in detail about what you see in the environment.\n"
+# "description": "You should first give your thought process with your observation and
+# reasoning, and finally your answer.\n"
+# "The observation should be described in detail about what you see in the environment.\n"
 #                    "Use 'x' and 'y' fields instead of 'position'.",
-#     "format": "<think><observation>...</observation><reasoning>...</reasoning></think><answer>...</answer>",
-#     "example": "<think><observation>The screen shows the Android home screen. I see the WeChat icon at the bottom row, third from the left. There are also icons for Phone, Camera, and Settings nearby.</observation><reasoning>The user probably wants to open WeChat. I will click on the WeChat icon to open the app. Once inside, I should click the search bar at the top to allow the user to search for something.</reasoning></think><answer>{\"action_type\": \"click\", \"x\": 600, \"y\": 1700}</answer>"
+# "format":
+# "<think><observation>...</observation><reasoning>...</reasoning></think><answer>...</answer>",
+# "example": "<think><observation>The screen shows the Android home screen. I see the WeChat
+# icon at the bottom row, third from the left. There are also icons for Phone, Camera, and
+# Settings nearby.</observation><reasoning>The user probably wants to open WeChat. I will click
+# on the WeChat icon to open the app. Once inside, I should click the search bar at the top to
+# allow the user to search for something.</reasoning></think><answer>{\"action_type\":
+# \"click\", \"x\": 600, \"y\": 1700}</answer>"
 # }
 # }
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Keep maintained Python sources compact, ASCII-only and portable.
 import ast
@@ -20,7 +20,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 import warnings
 ROOT = Path(__file__).resolve().parents[1]
-TITLE = 'ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination'
+TITLE = 'ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?'
 ROLES = {'metric': 'Context Metric', 'relations': 'Conditional Relations', 'dynamic': 'Capability Admission',
     'identity': 'Identity Alignment', 'residual': 'Identity Alignment', 'mixing': 'Directional Fusion',
     'bandit': 'Adoption Teacher', 'subtasks': 'Task Decomposition', 'stage': 'Co Evolution',

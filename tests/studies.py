@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
@@ -22,13 +22,13 @@ class StudyTests(unittest.TestCase):
     def config(self):
         return json.loads((ROOT/'configs/contextual.json').read_text(encoding='utf-8'))
 
-    def prepared_fixture(self, value, questions=10000):
+    def prepared_fixture(self, value, questions=10000, root=ROOT):
         from control.stage import settings as contextual_settings
         config = deepcopy(value)
         config['budget'] = experiment.settings(config['budget'])
         for key in ('official_root', 'model', 'encoder', 'isolation_config', 'isolation_receipt'):
-            config[key] = str((ROOT/config[key]).resolve())
-        config['datasets'] = {key: str((ROOT/path).resolve()) for key, path in config['datasets'].items()}
+            config[key] = str((root/config[key]).resolve())
+        config['datasets'] = {key: str((root/path).resolve()) for key, path in config['datasets'].items()}
         schedule = windows.layout(questions, config['budget']['batch_size'], config['design']['actor_batches'],
             tail=config['budget']['tail_policy'], epochs=config['budget']['epochs'])
         if config.get('contextual') is not None:

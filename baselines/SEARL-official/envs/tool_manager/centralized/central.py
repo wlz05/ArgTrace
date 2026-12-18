@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import ray
 import json
@@ -568,26 +568,30 @@ class CentralizedQwenManager(QwenManager):
         #             mode = "subtask"
         #             system_prompt = populate_template(
         #                 self.system_template["system_prompt"],
-        #                 variables={"tools": [], "managed_agents": [], "input_plan": subtask_plan, "question":overall_task, "mode": mode, "max_turns":self.max_turns},
+        # variables={"tools": [], "managed_agents": [], "input_plan": subtask_plan,
+        # "question":overall_task, "mode": mode, "max_turns":self.max_turns},
         #             )
         #         else:
         #             mode = "overall"
         #             system_prompt = populate_template(
         #                 self.system_template["system_prompt"],
-        #                 variables={"tools": [], "managed_agents": [], "input_plan": overall_task, "question":overall_task, "mode": mode, "max_turns":self.max_turns},
+        # variables={"tools": [], "managed_agents": [], "input_plan": overall_task,
+        # "question":overall_task, "mode": mode, "max_turns":self.max_turns},
         #             )
         #     elif mcp_worthiness == 0:
         #         if subtask_plan:
         #             mode = "subtask"
         #             system_prompt = populate_template(
         #                 self.system_template["simple_prompt"],
-        #                 variables={"tools": [], "managed_agents": [], "input_plan": subtask_plan, "question":overall_task, "mode": mode, "max_turns":self.max_turns},
+        # variables={"tools": [], "managed_agents": [], "input_plan": subtask_plan,
+        # "question":overall_task, "mode": mode, "max_turns":self.max_turns},
         #             )
         #         else:
         #             mode = "overall"
         #             system_prompt = populate_template(
         #                 self.system_template["simple_prompt"],
-        #                 variables={"tools": [], "managed_agents": [], "input_plan": overall_task, "question":overall_task, "mode": mode, "max_turns":self.max_turns},
+        # variables={"tools": [], "managed_agents": [], "input_plan": overall_task,
+        # "question":overall_task, "mode": mode, "max_turns":self.max_turns},
         #             )
         #     else:
 
@@ -595,13 +599,15 @@ class CentralizedQwenManager(QwenManager):
         #             mode = "subtask"
         #             system_prompt = populate_template(
         #                 self.system_template["system_prompt"],
-        #                 variables={"tools": [], "managed_agents": [], "input_plan": subtask_plan, "question":overall_task, "mode": mode, "max_turns":self.max_turns},
+        # variables={"tools": [], "managed_agents": [], "input_plan": subtask_plan,
+        # "question":overall_task, "mode": mode, "max_turns":self.max_turns},
         #             )
         #         else:
         #             mode = "overall"
         #             system_prompt = populate_template(
         #                 self.system_template["system_prompt"],
-        #                 variables={"tools": [], "managed_agents": [], "input_plan": overall_task, "question":overall_task, "mode": mode, "max_turns":self.max_turns},
+        # variables={"tools": [], "managed_agents": [], "input_plan": overall_task,
+        # "question":overall_task, "mode": mode, "max_turns":self.max_turns},
         #             )
 
         # if is_validation:
@@ -739,20 +745,22 @@ class CentralizedQwenManager(QwenManager):
     #             if len(picked_items) >= top_k:
     #                 break
     #     except ray.exceptions.GetTimeoutError:
-    #         print(f"[_select_tools] hybrid_search timeout after {search_timeout}s, returning empty list")
+    # print(f"[_select_tools] hybrid_search timeout after {search_timeout}s, returning empty list")
     #         picked_items = []
     #     except Exception as e:
     #         print(f"[_select_tools] hybrid_search failed: {e}, returning empty list")
     #         picked_items = []
 
     #     try:
-    #         all_mcp_tools = ray.get(self.centralized_actor_handle.get_functions_mcps.remote(), timeout=3.0)
+    # all_mcp_tools = ray.get(self.centralized_actor_handle.get_functions_mcps.remote(),
+    # timeout=3.0)
     #         print(f"[_select_tools] Retrieved {len(all_mcp_tools)} MCP tools from centralized actor")
     #     except ray.exceptions.GetTimeoutError:
-    #         print("[_select_tools] Timeout getting MCP tools from actor, using local self.functions_mcps")
+    # print("[_select_tools] Timeout getting MCP tools from actor, using local self.functions_mcps")
     #         all_mcp_tools = self.functions_mcps
     #     except Exception as e:
-    #         print(f"[_select_tools] Error getting MCP tools from actor: {e}, using local self.functions_mcps")
+    # print(f"[_select_tools] Error getting MCP tools from actor: {e}, using local
+    # self.functions_mcps")
     #         all_mcp_tools = self.functions_mcps
 
     #     selected_tools_with_scores = []  # List[Tuple[dict, float]]
@@ -764,7 +772,8 @@ class CentralizedQwenManager(QwenManager):
     #                 selected_tools_with_scores.append((fn, score))
     #                 break
 
-    #     print(f"[_select_tools] Selected {len(selected_tools_with_scores)} MCP tools from hybrid search, {len(all_mcp_tools)} MCP tools in total")
+    # print(f"[_select_tools] Selected {len(selected_tools_with_scores)} MCP tools from hybrid
+    # search, {len(all_mcp_tools)} MCP tools in total")
     #     return selected_tools_with_scores
 
     def get_prompt(self, input_data, tokenizer, mode='initial', add_generation_prompt=True, current_plan=None):
@@ -1653,7 +1662,8 @@ class CentralizedToolActor:
     #     from pathlib import Path
 
     #     root_dir = os.environ.get("RL_FACTORY_ROOT", str(_repo_root()))
-    #     tool_path = Path(root_dir) / "envs" / "tools" / "invented_tools" / self.project_name / "temp_tool_list.py"
+    # tool_path = Path(root_dir) / "envs" / "tools" / "invented_tools" / self.project_name /
+    # "temp_tool_list.py"
     #     if not tool_path.exists():
     #         return {}
 
@@ -1710,10 +1720,12 @@ class CentralizedToolActor:
 
     #                 if isinstance(deco, ast.Attribute) and deco.attr == "tool":
     #                     has_mcp_deco = True
-    #                 elif isinstance(deco, ast.Call) and isinstance(deco.func, ast.Attribute) and deco.func.attr == "tool":
+    # elif isinstance(deco, ast.Call) and isinstance(deco.func, ast.Attribute) and deco.func.attr ==
+    # "tool":
     #                     has_mcp_deco = True
     #                     for kw in deco.keywords:
-    #                         if kw.arg == "name" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+    # if kw.arg == "name" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value,
+    # str):
     #                             tool_name = kw.value.value
     #                 if has_mcp_deco:
     #                     break
@@ -1721,7 +1733,8 @@ class CentralizedToolActor:
     #         if not has_mcp_deco:
     #             continue
 
-    #         start_line = min([getattr(d, "lineno", node.lineno) for d in node.decorator_list] + [node.lineno])
+    # start_line = min([getattr(d, "lineno", node.lineno) for d in node.decorator_list] +
+    # [node.lineno])
     #         end_line = getattr(node, "end_lineno", node.lineno)
     #         code_block = "\n".join(lines[start_line - 1 : end_line])
 
@@ -1772,7 +1785,8 @@ class CentralizedToolActor:
     #     from pathlib import Path
 
     #     root_dir = os.environ.get("RL_FACTORY_ROOT", str(_repo_root()))
-    #     tool_path = Path(root_dir) / "envs" / "tools" / "invented_tools" / self.project_name / "official_tool_list.py"
+    # tool_path = Path(root_dir) / "envs" / "tools" / "invented_tools" / self.project_name /
+    # "official_tool_list.py"
     #     if not tool_path.exists():
     #         return {}
 
@@ -1829,10 +1843,12 @@ class CentralizedToolActor:
 
     #                 if isinstance(deco, ast.Attribute) and deco.attr == "tool":
     #                     has_mcp_deco = True
-    #                 elif isinstance(deco, ast.Call) and isinstance(deco.func, ast.Attribute) and deco.func.attr == "tool":
+    # elif isinstance(deco, ast.Call) and isinstance(deco.func, ast.Attribute) and deco.func.attr ==
+    # "tool":
     #                     has_mcp_deco = True
     #                     for kw in deco.keywords:
-    #                         if kw.arg == "name" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+    # if kw.arg == "name" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value,
+    # str):
     #                             tool_name = kw.value.value
     #                 if has_mcp_deco:
     #                     break
@@ -1840,7 +1856,8 @@ class CentralizedToolActor:
     #         if not has_mcp_deco:
     #             continue
 
-    #         start_line = min([getattr(d, "lineno", node.lineno) for d in node.decorator_list] + [node.lineno])
+    # start_line = min([getattr(d, "lineno", node.lineno) for d in node.decorator_list] +
+    # [node.lineno])
     #         end_line = getattr(node, "end_lineno", node.lineno)
     #         code_block = "\n".join(lines[start_line - 1 : end_line])
 
@@ -2134,7 +2151,8 @@ class CentralizedToolActor:
             text_results = self.field_text_search(query, top_k * 2)
             semantic_results = self.field_semantic_search(query, top_k * 2)
 
-            # print(f"[hybrid_search] query='{query[:50]}...', text_results={len(text_results)}, semantic_results={len(semantic_results)}")
+            # print(f"[hybrid_search] query='{query[:50]}...', text_results={len(text_results)},
+            # semantic_results={len(semantic_results)}")
             for r in text_results:
                 score_board[r['mcp_id']] += weights.get('text', 0.5) * r['score']
             for r in semantic_results:
@@ -2677,12 +2695,13 @@ class CentralizedToolActor:
     #                         timeout=self.timeout
     #                     )
     #                     if len(tool_result) == 0:
-    #                         tool_result = "The tool call format is correct, but the return result is empty. Please try other inputs or tools. "
+    # tool_result = "The tool call format is correct, but the return result is empty. Please try
+    # other inputs or tools. "
     #                     result = f"# Execute the tool {tool['name']} successed\n" \
     #                             f"- The result is:\n{tool_result}"
     #                 except asyncio.TimeoutError:
     #                     result = f"# Execute the tool {tool['name']} timeout\n" \
-    #                             f"- The tool execution exceeded the timeout limit of {self.timeout} seconds\n"
+    # f"- The tool execution exceeded the timeout limit of {self.timeout} seconds\n"
     #             except Exception as e:
     #                 result = f"# Execute the tool {tool['name']} failed\n" \
     #                         f"- Error message:\n{str(e)}"

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -66,7 +66,8 @@ class MegatronVLLMShardingManager(BaseShardingManager):
         self.inference_engine = inference_engine
         self.offload_param = offload_param
 
-        # For AsyncLLM, inference_engine and model_runner are defer initialized in vLLMAsyncRollout.load_model
+        # For AsyncLLM, inference_engine and model_runner are defer initialized in
+        # vLLMAsyncRollout.load_model
         self.model_runner = (
             self.inference_engine.llm_engine.model_executor.driver_worker.worker.model_runner
             if self.inference_engine
@@ -201,7 +202,8 @@ class MegatronVLLMRewardShardingManager(MegatronVLLMShardingManager):
     def __init__(self, inference_engine: LLM, device_mesh):
         self.inference_engine = inference_engine
 
-        # For AsyncLLM, inference_engine and model_runner are defer initialized in vLLMAsyncRollout.load_model
+        # For AsyncLLM, inference_engine and model_runner are defer initialized in
+        # vLLMAsyncRollout.load_model
         self.model_runner = (
             self.inference_engine.llm_engine.model_executor.driver_worker.worker.model_runner
             if self.inference_engine

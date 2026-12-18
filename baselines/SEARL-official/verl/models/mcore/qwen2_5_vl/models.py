@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2025 Bytedance Ltd. and/or its affiliates
 # Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
@@ -32,7 +32,9 @@ from torch.nn import functional as F
 
 from .transformer import Qwen2_5VisionTransformerBlock as TransformerBlock
 
-# copied from https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen2_vl/modeling_qwen2_vl.py
+# copied from
+# huggingface/transformers at main
+# src/transformers/models/qwen2_vl/modeling_qwen2_vl.py
 class PatchEmbed(nn.Module):
     def __init__(
         self,
@@ -58,7 +60,9 @@ class PatchEmbed(nn.Module):
         hidden_states = self.proj(hidden_states.to(dtype=target_dtype)).view(-1, self.embed_dim)
         return hidden_states
 
-# copied from https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen2_vl/modeling_qwen2_vl.py
+# copied from
+# huggingface/transformers at main
+# src/transformers/models/qwen2_vl/modeling_qwen2_vl.py
 class VisionRotaryEmbedding(nn.Module):
     def __init__(self, dim: int, theta: float = 10000.0) -> None:
         super().__init__()
@@ -114,7 +118,8 @@ class Qwen2_5VisionModel(VisionModule):
         self.post_process = post_process
 
         # Transformer layers.
-        # TODO: Follow-up changes will make pre and post_process configurable. They are needed for supporting
+        # TODO: Follow-up changes will make pre and post_process configurable. They are needed for
+        # supporting
         # pipeline parallelism.
         # NOTE: a final layer norm and/or linear layer present in some implementations are omitted here.
         self.decoder = TransformerBlock(

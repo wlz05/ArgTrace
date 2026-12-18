@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import re
 import torch
@@ -52,7 +52,8 @@ class Env(ABC):
 
     def verify_tool(self, data_source, solution_str, ground_truth, extra_info):
         # If you need a tool to evaluate the generated response, you need to modify the following code
-        # the data would be stored in data[i].non_tensor_batch['reward_model']['ground_truth']['verified_results']
+        # the data would be stored in
+        # data[i].non_tensor_batch['reward_model']['ground_truth']['verified_results']
         # print('verify tool start')
         raise NotImplementedError
 

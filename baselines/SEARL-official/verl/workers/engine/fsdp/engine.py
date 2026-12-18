@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -165,7 +165,8 @@ class FSDPEngine(BaseEngine):
 
         use_shm = config.model.get("use_shm", False)
         local_path = copy_to_local(config.model.path, use_shm=use_shm)
-        # note that the tokenizer between actor and critic may be different. So override tokenizer info with actor info
+        # note that the tokenizer between actor and critic may be different. So override tokenizer info
+        # with actor info
         # using random initialized model from any architecture. May not be the same as Actor.
 
         tokenizer_path = copy_to_local(config.model.tokenizer_path, use_shm=use_shm)
@@ -274,7 +275,8 @@ class FSDPEngine(BaseEngine):
         fsdp_mesh = self.device_mesh
         sharding_strategy = get_sharding_strategy(fsdp_mesh)
 
-        # Note: We force turn off CPUOffload because it causes incorrect results when using grad accumulation
+        # Note: We force turn off CPUOffload because it causes incorrect results when using grad
+        # accumulation
         if config.strategy == "fsdp":
             module = FSDP(
                 module,

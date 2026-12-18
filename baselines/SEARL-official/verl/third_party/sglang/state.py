@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2023 The SGlang team.
@@ -65,11 +65,15 @@ def initialize_parallel_state(
     else:
         initialize_model_parallel(tensor_model_parallel_size, pipeline_model_parallel_size, backend)
 
-# NOTE(linjunrong): After init SGLang rollout using class EngineFragment, user should always remember to call
-# this function to sync the _TP, _PP define at the beginning of this file. Otherwise, only the conterparts
-# inside sglang.srt.distributed are init as ProcessGroup, the symbols defined in this file remain as None.
+# NOTE(linjunrong): After init SGLang rollout using class EngineFragment, user should always
+# remember to call
+# this function to sync the _TP, _PP define at the beginning of this file. Otherwise, only the
+# conterparts
+# inside sglang.srt.distributed are init as ProcessGroup, the symbols defined in this file
+# remain as None.
 # It could be weird to maintain two _TP and _PP, I follow the same way to maintain an extra ones for
-# verl itself as how it was done in verl.third_party.vllm.parallel_state. Note that the process is a little
+# verl itself as how it was done in verl.third_party.vllm.parallel_state. Note that the process
+# is a little
 # bit different
 def ensure_model_parallel_initialized(
     tensor_model_parallel_size: int,
@@ -174,7 +178,8 @@ def initialize_model_parallel_for_sglang(
     # Build the pipeline model-parallel groups.
     # global _PIPELINE_MODEL_PARALLEL_GROUP
     # global _PIPELINE_GLOBAL_RANKS
-    # assert ps._PIPELINE_MODEL_PARALLEL_GROUP is None, ("pipeline model parallel group is already initialized")
+    # assert ps._PIPELINE_MODEL_PARALLEL_GROUP is None, ("pipeline model parallel group is already
+    # initialized")
 
     # ps._PIPELINE_MODEL_PARALLEL_GROUP = mpu.get_pipeline_model_parallel_group()
     # ps._PIPELINE_GLOBAL_RANKS = mpu.get_pipeline_model_parallel_ranks()
@@ -258,9 +263,12 @@ def get_device_mesh():
 
 '\nTensor model parallel utilities\n'
 
-# NOTE(linjunrong): In the vllm version state.py. verl created its own _TP and _PP as verl want to use
-# the process group for some extra purpose. Under the hood, there is no difference between them and the original
-# one in vllm.distributed.parallel_state. However, the implementation need to hack the init process of inference
+# NOTE(linjunrong): In the vllm version state.py. verl created its own _TP and _PP as verl want
+# to use
+# the process group for some extra purpose. Under the hood, there is no difference between them
+# and the original
+# one in vllm.distributed.parallel_state. However, the implementation need to hack the init
+# process of inference
 # engine, as we do not maintain another SGLang here, I just use the original _TP and _PP directly.
 def get_tensor_model_parallel_group():
     """Get the tensor model parallel group the caller rank belongs to."""

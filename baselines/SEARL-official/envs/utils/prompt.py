@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import copy
 import random
@@ -229,7 +229,8 @@ def _chat_stream(
         generate_cfg: dict,
     ) -> Iterator[List[Message]]:
     messages = convert_messages_to_dicts(messages)
-    #response = self._chat_complete_create(model=self.model, messages=messages, stream=True, **generate_cfg)
+    # response = self._chat_complete_create(model=self.model, messages=messages, stream=True,
+    # **generate_cfg)
     return messages
 
 def _chat_no_stream(

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2022 EleutherAI and the HuggingFace Inc. team. All rights reserved.
@@ -271,7 +271,9 @@ def compute_score(solution_str, ground_truth, extra_info) -> float:
     valid_template, reason = validate_format(response)
 
     if not valid_template:
-        # print(f"--------------------------------bad format: {reason}--------------------------------\nsolution_str: {solution_str}, ground_truth: {ground_truth}")
+        # print(f"--------------------------------bad format:
+        # {reason}--------------------------------\nsolution_str: {solution_str}, ground_truth:
+        # {ground_truth}")
         # result["score"] = -1
         # result["reason"] = f"bad format: {reason}"
         # return result["score"]
@@ -483,7 +485,8 @@ def strip_string(string):
     string = string.replace("\\%", "")
     string = string.replace('\\%', '')  # noqa: W605
 
-    # " 0." equivalent to " ." and "{0." equivalent to "{." Alternatively, add "0" if "." is the start of the string
+    # " 0." equivalent to " ." and "{0." equivalent to "{." Alternatively, add "0" if "." is the
+    # start of the string
     string = string.replace(" .", " 0.")
     string = string.replace("{.", "{0.")
     # if empty, return empty string
@@ -502,14 +505,16 @@ def strip_string(string):
     # remove spaces
     string = string.replace(" ", "")
 
-    # \frac1b or \frac12 --> \frac{1}{b} and \frac{1}{2}, etc. Even works with \frac1{72} (but not \frac{72}1). Also does a/b --> \\frac{a}{b}
+    # \frac1b or \frac12 --> \frac{1}{b} and \frac{1}{2}, etc. Even works with \frac1{72} (but not
+    # \frac{72}1). Also does a/b --> \\frac{a}{b}
     string = fix_fracs(string)
 
     # manually change 0.5 --> \frac{1}{2}
     if string == "0.5":
         string = "\\frac{1}{2}"
 
-    # NOTE: X/Y changed to \frac{X}{Y} in dataset, but in simple cases fix in case the model output is X/Y
+    # NOTE: X/Y changed to \frac{X}{Y} in dataset, but in simple cases fix in case the model output
+    # is X/Y
     string = fix_a_slash_b(string)
 
     return string

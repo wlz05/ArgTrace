@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 import os
 import re
@@ -7,7 +7,8 @@ import sys
 sys.path.append(os.path.abspath(os.path.join(os.getcwd(), "../..")))
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from agents.prompts import planner_agent_prompt, cot_planner_agent_prompt, react_planner_agent_prompt,react_reflect_planner_agent_prompt,reflect_prompt
-# from utils.func import get_valid_name_city,extract_before_parenthesis, extract_numbers_from_filenames
+# from utils.func import get_valid_name_city,extract_before_parenthesis,
+# extract_numbers_from_filenames
 import json
 import time
 from langchain.callbacks import get_openai_callback

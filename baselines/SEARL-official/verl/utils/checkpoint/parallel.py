@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -164,7 +164,8 @@ class MegatronCheckpointManager(BaseCheckpointManager):
         # optimizer, then the optimizer's path must additionally include the
         # data parallel rank.
 
-        # due to the fact that models are identical across cp ranks, cp rank is not used in the checkpoint path
+        # due to the fact that models are identical across cp ranks, cp rank is not used in the
+        # checkpoint path
         if not pipeline_parallel:
             common_path = os.path.join(checkpoints_path, f"mp_rank_{tensor_rank:02d}")
         else:
@@ -185,7 +186,8 @@ class MegatronCheckpointManager(BaseCheckpointManager):
 
         # All ranks Save Model to reduce memory pressure
         if self.should_save_model or self.should_load_model:
-            # Get sharded state dict, notice that state_dict will collect among dp groups, causing memory pressure
+            # Get sharded state dict, notice that state_dict will collect among dp groups, causing memory
+            # pressure
             for vpp_rank, model in enumerate(self.model):
                 if len(self.model) > 1:
                     mpu.set_virtual_pipeline_model_parallel_rank(vpp_rank)

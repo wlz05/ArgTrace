@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Audit normalized split files before training or native evaluation.
 import argparse
 from itertools import combinations
 import json
 from catalogue import relative_path
-from benchmark import load_cases
+from benchmark import case_identity, load_cases
 from convert import file_hash, normalized_question
 def audit(paths):
     if len(paths) < 2 or set(paths) - {"train", "validation", "test"}:
@@ -21,7 +21,7 @@ def audit(paths):
         if file_hash(path) != digest:
             raise ValueError("Split changed while auditing")
         sources[split] = {"path": path.as_posix(), "sha256": digest, "rows": len(cases)}
-        identities[split] = {case["id"] for case in cases}
+        identities[split] = {case_identity(case["id"]) for case in cases}
         fingerprints[split] = {key for case in cases for key in case["group_keys"]}
         prompts[split] = {normalized_question(case["prompt"]) for case in cases}
         groups[split] = {case["group"] for case in cases}

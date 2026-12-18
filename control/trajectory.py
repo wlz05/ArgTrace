@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 'Validate train-only policy rollouts and compute grouped outcome advantages.'
 from __future__ import annotations
@@ -96,11 +96,13 @@ def episode_record(result_path: Path, trace_path: Path, start: int, end: int,
         if event.get('action') != 'state_training_observation':
             continue
         policy_attempts = event.get('policy_attempts')
-        if not isinstance(policy_attempts, list):
-            raise ValueError('Training observations require an explicit policy attempt list')
-        for attempt in policy_attempts:
+        if not isinstance(policy_attempts, list) or not policy_attempts:
+            raise ValueError('Training observations require a nonempty policy attempt list')
+        for index, attempt in enumerate(policy_attempts):
             if not isinstance(attempt, dict) or type(attempt.get('accepted')) is not bool:
                 raise ValueError('Policy attempt acceptance must be an observed boolean')
+            if attempt['accepted'] and index != len(policy_attempts) - 1:
+                raise ValueError('Retries cannot follow an accepted attempt')
             token_ids(attempt.get('prompt_ids'), 'prompt')
             token_ids(attempt.get('completion_ids'), 'completion')
             attempts.append(attempt)
@@ -152,6 +154,7 @@ def load_rollouts(path: Path, arm: str, config_hash: str, tokenizer_hash: str,
     records: list[dict] = []
     groups: dict[str, list[dict]] = defaultdict(list)
     seen: set[tuple[str, int]] = set()
+    trace_ranges = defaultdict(list)
     source_sha = None
     payload = path.read_bytes()
     payload_hash = sha256(payload).hexdigest()
@@ -189,8 +192,16 @@ def load_rollouts(path: Path, arm: str, config_hash: str, tokenizer_hash: str,
             token_ids(turn.get("prompt_ids"), "prompt")
             token_ids(turn.get("completion_ids"), "completion")
         verify_record(row)
+        source = row['source']
+        info = Path(source['trace']).stat()
+        trace_id = (info.st_dev, info.st_ino) if info.st_ino else Path(source['trace']).resolve()
+        trace_ranges[trace_id].append((source['start'], source['end']))
         records.append(row)
         groups[group].append(row)
+    for ranges in trace_ranges.values():
+        ranges.sort()
+        if any(end > start for (_, end), (start, _) in zip(ranges, ranges[1:])):
+            raise ValueError('Independent rollouts cannot reuse overlapping trace ranges')
     if not records or any(len(items) < min_group for items in groups.values()):
         raise ValueError("Every training group needs multiple independent rollouts")
     if len({len(items) for items in groups.values()}) != 1:

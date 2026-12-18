@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -617,12 +617,12 @@ class DataProto:
     #         if interleave:
     #             # Interleave the data
     #             repeated_tensors = {
-    #                 key: tensor.repeat_interleave(repeat_times, dim=0) for key, tensor in self.batch.items()
+    # key: tensor.repeat_interleave(repeat_times, dim=0) for key, tensor in self.batch.items()
     #             }
     #         else:
     #             # Stack the data
     #             repeated_tensors = {
-    #                 key: tensor.unsqueeze(0).expand(repeat_times, *tensor.shape).reshape(-1, *tensor.shape[1:])
+    # key: tensor.unsqueeze(0).expand(repeat_times, *tensor.shape).reshape(-1, *tensor.shape[1:])
     #                 for key, tensor in self.batch.items()
     #             }
 

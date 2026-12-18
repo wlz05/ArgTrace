@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 PRIME team and/or its affiliates
 #
@@ -48,8 +48,10 @@ async def parallel_compute_score_async(
         extra_info = [None] * len(tasks)
     scores = []
     with ProcessPoolExecutor(max_workers=num_processes) as executor:
-        # to prevent very occasional starvation caused by some anomalous programs ( like infinite loop ), the
-        # exceptions in async programs will instantly halt the evaluation, and all summoned processes will be killed.
+        # to prevent very occasional starvation caused by some anomalous programs ( like infinite loop
+        # ), the
+        # exceptions in async programs will instantly halt the evaluation, and all summoned processes
+        # will be killed.
         try:
             # Create tasks for all rows
             tasks_async = [

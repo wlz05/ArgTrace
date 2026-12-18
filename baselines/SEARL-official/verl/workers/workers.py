@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: Identifying Tool Argument Sources through Cross-Trajectory Elimination
+# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 #
@@ -279,7 +279,8 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         local_path = model_path
 
         # note that we have to create model in fp32. Otherwise, the optimizer is in bf16, which is incorrect
-        # TODO(zhangchi.usc1992): 1. support create from random initialized model. 2. Support init with FSDP directly
+        # TODO(zhangchi.usc1992): 1. support create from random initialized model. 2. Support init with
+        # FSDP directly
         self.tokenizer = hf_tokenizer(local_path, trust_remote_code=trust_remote_code)
         self.processor = hf_processor(local_path, trust_remote_code=trust_remote_code)
 
@@ -354,7 +355,8 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
                 fused_kernels_backend=fused_kernels_backend,
             )
 
-            # some parameters may not in torch_dtype. TODO(zhangchi.usc1992) remove this after we switch to fsdp2
+            # some parameters may not in torch_dtype. TODO(zhangchi.usc1992) remove this after we switch to
+            # fsdp2
             actor_module.to(torch_dtype)
 
             if enable_gradient_checkpointing:
@@ -399,7 +401,8 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
         )
 
         if self._is_rollout and self.config.rollout.name == "hf":
-            # TODO(zhangchi.usc1992, shengguangming) fix me. Current, auto_wrap_policy causes HFRollout to hang in Gemma
+            # TODO(zhangchi.usc1992, shengguangming) fix me. Current, auto_wrap_policy causes HFRollout to
+            # hang in Gemma
             auto_wrap_policy = None
 
         if self.rank == 0:
@@ -410,7 +413,8 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
 
         # TODO: add transformer policy
         # We force reference policy to use CPUOffload to save memory.
-        # We force turn off CPUOffload for actor because it causes incorrect results when using grad accumulation
+        # We force turn off CPUOffload for actor because it causes incorrect results when using grad
+        # accumulation
         cpu_offload = None if role == "actor" else CPUOffload(offload_params=True)
         fsdp_strategy = self.config.actor.strategy
         if fsdp_strategy == "fsdp":
@@ -572,7 +576,9 @@ class ActorRolloutRefWorker(Worker, DistProfilerExtension):
             # "RuntimeError: No CUDA GPUs are available".
             # For this reason, sharding_manager.__init__ should not import FSDPSGLangShardingManager and
             # we import it here use the abs path.
-            # check: https://github.com/sgl-project/sglang/blob/00f42707eaddfc2c0528e5b1e0094025c640b7a0/python/sglang/srt/layers/quantization/fp8_utils.py#L76
+            # check:
+            # sgl-project/sglang at 00f42707eaddfc2c0528e5b1e0094025c640b7a0
+            # python/sglang/srt/layers/quantization/fp8_utils.py#L76
             from verl.workers.sharding_manager.language import FSDPSGLangShardingManager
 
             local_path = copy_to_local(self.config.model.path)
@@ -1229,7 +1235,8 @@ class CriticWorker(Worker, DistProfilerExtension):
 
         use_shm = config.model.get("use_shm", False)
         local_path = copy_to_local(config.model.path, use_shm=use_shm)
-        # note that the tokenizer between actor and critic may be different. So override tokenizer info with actor info
+        # note that the tokenizer between actor and critic may be different. So override tokenizer info
+        # with actor info
         # using random initialized model from any architecture. May not be the same as Actor.
 
         tokenizer_path = copy_to_local(config.model.tokenizer_path, use_shm=use_shm)
@@ -1340,7 +1347,8 @@ class CriticWorker(Worker, DistProfilerExtension):
         fsdp_mesh = self.device_mesh
         sharding_strategy = get_sharding_strategy(fsdp_mesh)
 
-        # Note: We force turn off CPUOffload for critic because it causes incorrect results when using grad accumulation
+        # Note: We force turn off CPUOffload for critic because it causes incorrect results when using
+        # grad accumulation
         if config.strategy == "fsdp":
             critic_module = FSDP(
                 critic_module,
