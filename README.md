@@ -4,7 +4,7 @@
 
 The [identification study](#identifying-a-source-across-questions) keeps tools in semantic order and varies the argument references shown to the agent. The `dataflow` suite tests an earlier pairwise rule. The separate ordering study tests how the benefit of rearranging tools changes as the agent improves. Its teacher and ordering policies are outside the ArgTrace identification pipeline.
 
-The training configuration uses **one server with 8 NVIDIA H100 SXM 80GB GPUs connected through NVLink/NVSwitch**.
+Experiments use **8 NVIDIA H100 GPUs connected via NVLink, with 80 GB per GPU**.
 
 ## Identifying a source across questions
 
@@ -770,7 +770,7 @@ ArgTrace/
 ## Requirements
 
 - Linux with NVIDIA drivers and a CUDA-compatible [PyTorch installation](https://pytorch.org/get-started/locally/).
-- **One server with 8 H100 SXM 80GB GPUs and NVLink/NVSwitch** for the distributed actor experiment.
+- Allocate all eight GPUs on the same server for distributed actor training.
 - Python 3.10 or newer, [Ray](https://docs.ray.io/en/latest/), [vLLM](https://docs.vllm.ai/en/latest/), Transformers, [PyArrow](https://arrow.apache.org/docs/python/), and the dependencies of the bundled [SEARL runtime](https://github.com/circles-post/SEARL).
 - An isolated tool-execution service, a Wikipedia retrieval service, and a separate final-scoring allocation.
 
@@ -781,7 +781,7 @@ nvidia-smi -L
 nvidia-smi topo -m
 ```
 
-Main and ablation launch preflight requires exactly eight visible H100 devices with at least 75,000,000,000 reported memory bytes per device. It rejects mixed GPU models, named MIG devices, and reduced-memory slices. Model and memory checks identify the actor allocation; the topology output identifies the NVLink paths. Keep search services outside the actor allocation.
+Main and ablation launch checks require eight visible H100 GPUs and reject mixed GPU models, named MIG devices, and reduced-memory slices. Check the NVLink paths in the topology output. Keep search services outside the actor allocation.
 
 The actor is [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B). Tool retrieval uses [e5-base-v2](https://huggingface.co/intfloat/e5-base-v2). The released native entry disables reward-model rollouts and uses its answer, format, and tool-call reward functions during training and online validation. Final benchmark scoring loads [Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B) through [judge.py](judge.py), after training or on another allocation. The upstream QwQ-32B configuration is inactive in this recipe.
 
@@ -988,7 +988,7 @@ Repeat the same `configs` or `prepare` command after an interrupted preparation.
 
 The [native sampler](baselines/SEARL-official/verl/trainer/train.py) shuffles the fixed training rows without replacement. One epoch visits the training partition once; each selected base question generates eight online rollouts. Matched conditions receive the same question order. SEARL's tool-anchored credit and ArgTrace's adoption learner operate on those collected trajectories.
 
-The collection batch is 384 base questions, with eight rollouts per question: 3072 trajectories per full collection batch. Eight GPUs divide the question batch into 48 questions per GPU. Full two-batch windows contain 768 questions and 6144 trajectories. The final batch and final short window are retained. For 10,000 training questions this gives 27 collection batches and a final single-batch window of 16 questions. The frozen protocol records actual window sizes and update calls. Training runs on one server with eight H100 GPUs.
+The collection batch is 384 base questions, with eight rollouts per question: 3072 trajectories per full collection batch. Eight GPUs divide the question batch into 48 questions per GPU. Full two-batch windows contain 768 questions and 6144 trajectories. The final batch and final short window are retained. For 10,000 training questions this gives 27 collection batches and a final single-batch window of 16 questions. The frozen protocol records actual window sizes and update calls.
 
 ## Ablation Experiments
 
@@ -1102,13 +1102,13 @@ Vary relation scale and condition heterogeneity separately. More edges or events
 
 ### Shared Setup
 
-The ordering study uses Qwen3-4B in non-thinking mode on one server with eight H100 SXM 80GB GPUs connected through NVLink/NVSwitch. Conditions share the data partitions, question order and starting weights. Declare `pretrained` or `coldstart` in `initialization`.
+The ordering study uses Qwen3-4B in non-thinking mode. Conditions share the data partitions, question order and starting weights. Declare `pretrained` or `coldstart` in `initialization`.
 
 | Training parameter | Default |
 |---|---|
 | Actor | Qwen3-4B, non-thinking (`enable_thinking=False`) |
 | Nodes / GPUs per node | 1 / 8 |
-| GPUs / interconnect | 8 × NVIDIA H100 SXM 80GB / NVLink and NVSwitch |
+| GPUs / interconnect | 8 × NVIDIA H100, 80 GB per GPU, NVLink |
 | Global collection batch | 384 base questions |
 | Rollouts per question | 8 |
 | Maximum interaction turns | 6 |
