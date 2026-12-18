@@ -774,7 +774,7 @@ ArgTrace/
 - Python 3.10 or newer, [Ray](https://docs.ray.io/en/latest/), [vLLM](https://docs.vllm.ai/en/latest/), Transformers, [PyArrow](https://arrow.apache.org/docs/python/), and the dependencies of the bundled [SEARL runtime](https://github.com/circles-post/SEARL).
 - An isolated tool-execution service, a Wikipedia retrieval service, and a separate final-scoring allocation.
 
-Before reserving the server, inspect its GPU model and interconnect with:
+Check the GPU inventory and NVLink topology on the allocated server before launching training.
 
 ```bash
 nvidia-smi -L
