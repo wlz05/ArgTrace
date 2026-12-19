@@ -85,9 +85,10 @@ class Profiler:
         if self.prof is not None and not self.saved:
             if not os.path.exists(self.config.save_path):
                 os.makedirs(self.config.save_path)
-            save_file_name = f"/prof_start_{self.config.step_start}_end_{self.config.step_end}_rank_{self.rank}.json"
-            print(f"[Profiler] Saving trace to {self.config.save_path + save_file_name}")
-            self.prof.export_chrome_trace(self.config.save_path + save_file_name)
+            save_file_name = f"prof_start_{self.config.step_start}_end_{self.config.step_end}_rank_{self.rank}.json"
+            trace_path = os.path.join(self.config.save_path, save_file_name)
+            print(f"[Profiler] Saving trace to {trace_path}")
+            self.prof.export_chrome_trace(trace_path)
             self.skip_prof = True
             self.saved = True
 

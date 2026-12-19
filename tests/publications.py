@@ -52,6 +52,19 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(materialize(root, run=True)['created'], 0)
             self.assertEqual(config.read_bytes(), b'custom settings\r\n')
 
+    def test_bundled_dependencies_do_not_require_local_build_trees(self):
+        from environment import inspect, lock
+        declarations = resources()['baselines/SEARL-official/requirements.txt']
+        self.assertNotIn(b'file:', declarations.lower())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'requirements.txt'
+            path.write_bytes(declarations)
+            report = inspect(path)
+            self.assertEqual(report['exact_pins']['ptyprocess'], '0.7.0')
+            self.assertIn('asttokens', {row['requirement'] for row in report['unresolved']})
+            with self.assertRaises(ValueError):
+                lock(path)
+
     def test_runtime_resource_paths_are_checked_before_any_write(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

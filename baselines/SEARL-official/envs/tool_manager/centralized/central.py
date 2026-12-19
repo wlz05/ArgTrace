@@ -1148,7 +1148,7 @@ class CentralizedToolActor:
         self.local_search = getattr(self.verl_config, 'local_search', True)
         self._search_cache_path = os.environ.get(
             "RL_FACTORY_SEARCH_CACHE_DIR",
-            str(Path.home() / ".cache" / "rl_factory" / "search"),
+            "cache/rl_factory/search",
         )
         if self.local_search:
             self._search_cache_file = Path(os.path.join(self._search_cache_path, "local_bing_search_cache.jsonl"))

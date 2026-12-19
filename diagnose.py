@@ -175,8 +175,8 @@ def audit(controller: Path, trace: Path, split: str,
                 record_sink(record)
     if not observations:
         raise ValueError("No state_training_observation prefixes found; no intervention audit was performed")
-    return {"format": FORMAT, "source": str(trace.resolve()),
-            "source_sha256": source_digest.hexdigest(), "controller": str(controller.resolve()),
+    return {"format": FORMAT, "source": trace.as_posix(),
+            "source_sha256": source_digest.hexdigest(), "controller": controller.as_posix(),
             "controller_sha256": controller_sha256, "controller_content_sha256": digest(model),
             "source_code_sha256": code_hashes, "code_bundle_sha256": digest(code_hashes),
             "policy": "learned", "python_version": sys.version.split()[0],
@@ -220,7 +220,7 @@ def main(argv: list[str] | None = None) -> dict:
                     output.write('],"summary":')
                     json.dump(summary, output, ensure_ascii=False, allow_nan=False)
                     output.write("}\n")
-            summary = {**summary, "saved": str(args.output.resolve())}
+            summary = {**summary, "saved": args.output.as_posix()}
         else:
             summary = {**audit(args.controller, args.trace, args.split), "saved": None}
         print(json.dumps(summary, ensure_ascii=False, allow_nan=False))

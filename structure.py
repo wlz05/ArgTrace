@@ -5,6 +5,7 @@
 import argparse
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import re
 import experiment as experiment
@@ -42,6 +43,7 @@ def variants(config, bootstrap, destination, *, max_edges=2, min_tasks=2, seed=4
                      "min_abs_score": 0.0, "selection": "score", "seed": seed})
     views = {"dense": {"mode": "dense"}, "sparse_score": sparse,
              "sparse_hash": {**sparse, "selection": "hash"}, "no_edges": {"mode": "none"}}
+    destination = Path(os.path.relpath(destination))
     result = {}
     for construction in ("legacy", "portable"):
         for view, spec in views.items():
@@ -53,10 +55,10 @@ def variants(config, bootstrap, destination, *, max_edges=2, min_tasks=2, seed=4
             options = {"tool_construction": construction, "structure_policy": spec}
             value["teacher"].update(deepcopy(options))
             collection.update(deepcopy(options))
-            value["teacher"].update(teacher_path=str(folder/"bootstrap/teacher/teacher.json"),
-                                     alignment_path=str(folder/"bootstrap/alignment/alignment.json"))
+            value["teacher"].update(teacher_path=(folder/"bootstrap/teacher/teacher.json").as_posix(),
+                                     alignment_path=(folder/"bootstrap/alignment/alignment.json").as_posix())
             result[name] = {"experiment": value, "bootstrap": collection,
-                            "bootstrap_root": str(folder/"bootstrap"), "experiment_root": str(folder/"experiment")}
+                            "bootstrap_root": (folder/"bootstrap").as_posix(), "experiment_root": (folder/"experiment").as_posix()}
     return result
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -68,7 +70,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args(argv)
-    values = variants(experiment.read(args.config), experiment.read(args.bootstrap_config), args.output.resolve(),
+    values = variants(experiment.read(args.config), experiment.read(args.bootstrap_config), args.output,
                       max_edges=args.max_edges, min_tasks=args.min_tasks, seed=args.seed)
     if args.run:
         args.output.mkdir(parents=True, exist_ok=False)

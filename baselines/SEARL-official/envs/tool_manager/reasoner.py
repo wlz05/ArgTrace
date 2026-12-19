@@ -65,7 +65,7 @@ class QwenManager(ToolManager):
         self._search_cache_last_check = 0.0
         self._search_cache_path = os.environ.get(
             "RL_FACTORY_SEARCH_CACHE_DIR",
-            str(Path.home() / ".cache" / "rl_factory" / "search"),
+            "cache/rl_factory/search",
         )
 
         self.local_search = getattr(self.verl_config, 'local_search', False)

@@ -8,7 +8,7 @@ from structure import variants
 class StructureControlTests(unittest.TestCase):
     def fixtures(self):
         config = {"format": "evocond_searl_experiment_v1", "run_id": "study",
-                  **{key: "/fixture/"+key for key in ("model", "encoder", "official_root", "isolation_config", "isolation_receipt")},
+                  **{key: "fixture/"+key for key in ("model", "encoder", "official_root", "isolation_config", "isolation_receipt")},
                   "datasets": {"train": "train", "validation": "val", "test": "test"},
                   "budget": {"gpus": 4}, "teacher": {"encoder_id": "pinned", "binding_strategy": "reject"}}
         bootstrap = {"format": "evocond_teacher_bootstrap_v1", "experiment": deepcopy(config), "encoder_id": "pinned"}
@@ -18,10 +18,16 @@ class StructureControlTests(unittest.TestCase):
     def test_all_eight_have_matching_private_artifacts_and_preserve_controls(self):
         config, bootstrap = self.fixtures()
         before = deepcopy((config, bootstrap))
-        result = variants(config, bootstrap, Path("/new-root"))
+        result = variants(config, bootstrap, Path.cwd()/"new-root")
         self.assertEqual(len(result), 8)
         self.assertEqual(len({item["experiment"]["teacher"]["teacher_path"] for item in result.values()}), 8)
-        for item in result.values():
+        for name, item in result.items():
+            root = Path("new-root")/name
+            self.assertEqual(Path(item["experiment_root"]), root/"experiment")
+            self.assertEqual(Path(item["bootstrap_root"]), root/"bootstrap")
+            teacher = item["experiment"]["teacher"]
+            self.assertEqual(Path(teacher["teacher_path"]), root/"bootstrap/teacher/teacher.json")
+            self.assertEqual(Path(teacher["alignment_path"]), root/"bootstrap/alignment/alignment.json")
             for key in ("tool_construction", "structure_policy"):
                 self.assertEqual(item["experiment"]["teacher"][key], item["bootstrap"][key])
             self.assertEqual(item["experiment"]["budget"], config["budget"])
@@ -32,19 +38,19 @@ class StructureControlTests(unittest.TestCase):
             config, bootstrap = self.fixtures()
             bootstrap["experiment"][key] = "changed"
             with self.assertRaises(ValueError):
-                variants(config, bootstrap, Path("/new-root"))
+                variants(config, bootstrap, Path("new-root"))
         config, bootstrap = self.fixtures()
         bootstrap["binding_strategy"] = "rebind"
         with self.assertRaises(ValueError):
-            variants(config, bootstrap, Path("/new-root"))
+            variants(config, bootstrap, Path("new-root"))
     def test_refuses_mismatched_boundary_and_keeps_declared_teacher_policy_scope(self):
         config, bootstrap = self.fixtures()
         config['teacher']['reuse_boundary_mode'] = 'explicit'
         config['teacher']['teacher_policy_mode'] = 'semantic_fallback_on_policy_change'
         with self.assertRaisesRegex(ValueError, 'reuse_boundary_mode'):
-            variants(config, bootstrap, Path('/new-root'))
+            variants(config, bootstrap, Path('new-root'))
         bootstrap['reuse_boundary_mode'] = 'explicit'
-        for item in variants(config, bootstrap, Path('/new-root')).values():
+        for item in variants(config, bootstrap, Path('new-root')).values():
             self.assertEqual(item['experiment']['teacher']['reuse_boundary_mode'], 'explicit')
             self.assertEqual(item['bootstrap']['reuse_boundary_mode'], 'explicit')
             self.assertEqual(item['experiment']['teacher']['teacher_policy_mode'], 'semantic_fallback_on_policy_change')
@@ -54,20 +60,20 @@ class StructureControlTests(unittest.TestCase):
             config, bootstrap = self.fixtures()
             bootstrap["experiment"]["budget"][key] = value
             with self.assertRaisesRegex(ValueError, "budgets differ"):
-                variants(config, bootstrap, Path("/new-root"))
+                variants(config, bootstrap, Path("new-root"))
     def test_refuses_fitted_teacher_bootstrap_or_non_collection_rollouts(self):
         config, bootstrap = self.fixtures()
         bootstrap["experiment"]["teacher"] = deepcopy(config["teacher"])
         with self.assertRaisesRegex(ValueError, "already fitted teacher"):
-            variants(config, bootstrap, Path("/new-root"))
+            variants(config, bootstrap, Path("new-root"))
         config, bootstrap = self.fixtures()
         bootstrap["experiment"]["budget"]["rollouts"] = 8
         with self.assertRaisesRegex(ValueError, "one rollout"):
-            variants(config, bootstrap, Path("/new-root"))
+            variants(config, bootstrap, Path("new-root"))
         config, bootstrap = self.fixtures()
         config.pop("teacher")
         with self.assertRaisesRegex(ValueError, "explicit teacher"):
-            variants(config, bootstrap, Path("/new-root"))
+            variants(config, bootstrap, Path("new-root"))
 if __name__ == "__main__":
     unittest.main()
 

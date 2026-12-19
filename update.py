@@ -47,8 +47,8 @@ def config(args: argparse.Namespace) -> tuple[list[dict], dict[str, Any]]:
     if report["nonzero_advantages"] == 0:
         raise ValueError("All grouped advantages are zero; no policy update is possible")
     protocol = {"format": "evocond_single_gpu_group_pg_v1", "arm": args.arm,
-                "base_model": str(model), "model_config_sha256": digest(cfg),
-                "tokenizer_config_sha256": digest(tok), "rollouts": str(Path(args.rollouts).resolve()),
+                "base_model": Path(args.base_model).as_posix(), "model_config_sha256": digest(cfg),
+                "tokenizer_config_sha256": digest(tok), "rollouts": Path(args.rollouts).as_posix(),
                 "rollouts_sha256": report["rollouts_sha256"], "query_sha256": report["query_sha256"],
                 "seed": args.seed, "learning_rate": args.learning_rate, "lora_r": args.lora_r,
                 "max_prompt": args.max_prompt, "max_completion": args.max_completion,
@@ -149,7 +149,7 @@ def main() -> None:
     project = Path(__file__).resolve().parent
     if not target.is_relative_to(project) or target == project:
         raise ValueError("Output must be a new directory inside ArgTrace")
-    print(json.dumps({"target": str(target), "protocol": protocol, "run": args.run}, ensure_ascii=False), flush=True)
+    print(json.dumps({"target": Path(args.output).as_posix(), "protocol": protocol, "run": args.run}, ensure_ascii=False), flush=True)
     if not args.run:
         print("Read-only policy update preflight; no Qwen weights changed.")
         return
@@ -159,7 +159,7 @@ def main() -> None:
     staging = Path(tempfile.mkdtemp(prefix="policy-staging-", dir=target.parent))
     report = train(records, protocol, staging)
     staging.rename(target)
-    print(json.dumps({"saved": str(target), "optimizer_steps": report["optimizer_steps"]}, ensure_ascii=False), flush=True)
+    print(json.dumps({"saved": Path(args.output).as_posix(), "optimizer_steps": report["optimizer_steps"]}, ensure_ascii=False), flush=True)
 if __name__ == "__main__":
     main()
 
