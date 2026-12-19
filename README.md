@@ -325,6 +325,23 @@ The [priority solver](control/priority.py) first checks that the full history ad
 
 The [reference resolver](control/evidence.py) offers a proposal only when $F(C)$ is a singleton and its typed value is distinct. New versions enter the comparison as possible rivals. A full scope that exceeds the remaining comparison budget is skipped. Explicit references retain precedence.
 
+### What changes when memory freezes?
+
+While learning, ArgTrace unions exclusions over permutations of the same version set before applying the capacity limit. It keeps order-specific hashes for the exact-match audit. A comparison that supplies no hint today can distinguish two explanations after a later call. Dropping it on the basis of current usefulness can erase the only evidence needed for a future binding.
+
+On first use of a published bank, `control/priority.py` compiles a relation over versions. It protects one version at a time. Any rival that becomes ready in any deletion can precede the protected version. Every other rival must follow it.
+
+```math
+\begin{aligned}
+v\prec_* u &\iff \forall D\in\mathcal D,\ \forall\pi\in\Pi_D,\quad \pi(v)<\pi(u),\\
+F(C)=\{v\} &\iff v\in C\ \land\ \forall u\in C\setminus\{v\},\quad v\prec_* u .
+\end{aligned}
+```
+
+Here $\pi(v)$ is the position of $v$. Scan the live versions, retaining the new candidate when it precedes the incumbent. Check the survivor against all rivals. A unique winner passes both steps in at most $2(|C|-1)$ pair tests. An unseen version prevents a unique choice in a competing set.
+
+For $m$ known versions, exact one-pass updates at fixed observation width at most $k$ with $N\geq2$ recurring question identifiers require $\Theta_k(m^k\log N)$ bits in the worst case without eviction. The frozen binding decision requires $\Theta(m^2)$ bits per scope. This counts the decision table separately from training records, version keys and audit metadata. The table answers whether a unique source exists and which one. It cannot reconstruct every admissible choice in an ambiguous set.
+
 ### Why question identity matters
 
 Consider two chains of pairwise preferences. Each comparison occurs once in both histories.
@@ -363,6 +380,28 @@ python -B test.py --pattern priorities.py
 The configuration preview starts no training. The three conditions use the same sampling budget. `identification` uses exact ordered groups, `transfer` changes the source rule while keeping semantic order, and `priority` also enables the teacher. Training hides suggestions. Evaluation reads the last published bank. Retrieval logs separate scope outcomes, per-version score shifts and changes to the displayed tools.
 
 The `priority.scopes` counts in `retrievals.jsonl` describe the recalled candidates before top-k selection. An `exact` scope already suffices on its own. A `transfer` scope uses comparisons from other orders or sets. For `unpaired`, at least one live rival never shared a retained informative comparison with the winner. The remaining counts distinguish contradictions, unresolved choices and live value ties. The final hint count can be smaller after explicit-reference precedence, disagreement across paths and top-k filtering.
+
+### Do references need evidence from calls without their source?
+
+For a stable winner, compile a second row using only historical sets containing that winner. Removing constraints preserves the winner as a possible choice. If a rival reappears, the omitted sets were necessary. This can happen even when the two versions appeared together.
+
+Use one frozen priority checkpoint and a single split. Both conditions use the same ranking policy. After top-k selection and slot resolution, `anchored` hides only proposals that need those omitted sets. `deployed` shows them. Explicit references and the remaining proposals stay visible.
+
+```bash
+for mode in anchored deployed; do
+  python -B experiment.py evaluate --root "$run_root" --arm teacher --resume "$checkpoint" \
+    --split validation --operand-probe "$mode" --run || break
+done
+```
+
+Judge the two complete answer exports together under `anchored` and `deployed` with one sample per question. Pass the attempt directories and the resulting judge directory to the report.
+
+```bash
+python -B binding.py outside --input "$anchored_attempt" --deployed "$deployed_attempt" \
+  --judge "$judge_output"
+```
+
+The report checks the checkpoint, runtime, export and score identities. It pairs every question and separates equal first opportunities, mismatches and questions without an opportunity. Matching uses the turn, history, calls, ordered candidates and pre-mask hints. Each group's gains minus losses divided by the full question count sum to the overall accuracy difference. Successful reference use and final answer correctness are recorded separately. Later calls may diverge.
 
 ## Dataflow Memory
 

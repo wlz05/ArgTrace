@@ -113,7 +113,6 @@ def window_budget(budget, options, training_rows):
     if options['horizon_steps'] != budget['max_turns']+1:
         raise ValueError('Uniform marking horizon must equal the actual native retrieval cap')
     return schedule
-
 def training_schedule(config, training_rows):
     from control.windows import layout
     budget = config['budget']
@@ -126,7 +125,6 @@ def training_schedule(config, training_rows):
         return schedule
     from control.stage import settings as contextual_settings
     return window_budget(budget, contextual_settings(config['contextual']), training_rows)
-
 def arms(config):
     if config.get('design') is None:
         return ARMS
@@ -386,7 +384,6 @@ def checkpoint_inventory(frozen, root, arm):
         else:
             valid.append(path.name)
     return dict(checkpoints=valid, incomplete_checkpoints=incomplete)
-
 def search_protocol(path, cell, frozen, root, arm, workspace):
     spec = search.manifest(read(relative(workspace, path)))
     config = frozen['config']
@@ -416,7 +413,6 @@ def search_protocol(path, cell, frozen, root, arm, workspace):
     return dict(spec, cell=cell, split='validation', bank_path=bank.relative_to(root/arm).as_posix(),
         checkpoint=search.revision(actor/'checkpoint.json'), bank=search.revision(bank/'checkpoint.json'),
         protocol_sha256=canonical_hash(spec)), str(actor)
-
 def operand_protocol(frozen, current, split, mode, resume, environment_hash, source_manifest=None,
                      collect_source_traces=False, source_choices=False, source_lookup=None, witness_arm=None, witness_pool=None):
     from control.stage import BINDING_MODES
@@ -442,7 +438,6 @@ def operand_protocol(frozen, current, split, mode, resume, environment_hash, sou
         protocol.update(witness_arm=witness_arm, witness_pool_sha256=canonical_hash(witness_pool),
             witness_tool_budget=config['budget']['max_turns'])
     return operand_probe(protocol)
-
 def launch_spec(frozen, root, arm, *, stage="train", split="validation", resume=None, attempt="attempt"):
     if stage not in ('train', 'evaluate') or split not in ('validation', 'test'):
         raise ValueError('Declare a training or evaluation stage and its dataset split')
@@ -528,7 +523,6 @@ def validate_accelerators(devices, gpus, *, h100=False):
                 or 'MIG' in device['name'].upper() or device['memory'] < 75_000_000_000):
             raise ValueError('The matched study requires full-memory H100 GPUs, not another model or MIG slices')
     return deepcopy(selected)
-
 def readiness(gpus, *, h100=False):
     if sys.platform != "linux":
         raise RuntimeError("Actual distributed launch requires the inspected Linux GPU host")
@@ -552,7 +546,6 @@ def environment_identity():
             "gpus": [{"name": torch.cuda.get_device_properties(i).name,
                       "memory": torch.cuda.get_device_properties(i).total_memory}
                      for i in range(torch.cuda.device_count())]}
-
 def prepare(root, frozen, *, run=False):
     root = Path(root)
     protocol = root/'protocol.json'
@@ -582,7 +575,6 @@ def prepare(root, frozen, *, run=False):
     return dict(prepared=run or not missing, reused=not missing,
         missing=[] if run else names, created=names if run else [], root=str(root),
         protocol_sha256=canonical_hash(frozen), gpu_started=False, claim=frozen['claim'])
-
 @contextmanager
 def allocation(root, workspace, identity, *, shared=False):
     payload = json.dumps(identity, sort_keys=True, allow_nan=False)
@@ -683,8 +675,8 @@ def main():
         from control.stage import BINDING_MODES
         if variant not in BINDING_MODES:
             parser.error('--operand-probe requires an operand-memory checkpoint')
-        if args.operand_probe == 'anchored' and variant != 'priority':
-            parser.error('Anchored exposure requires a priority checkpoint')
+        if args.operand_probe == 'anchored' and (variant != 'priority' or args.arm != 'teacher'):
+            parser.error('Anchored exposure requires the teacher arm of a priority checkpoint')
     if args.source_probe:
         source_manifest = source_cases(read(relative(workspace, args.source_probe)))
         dataset = Path(frozen['config']['datasets'][args.split])

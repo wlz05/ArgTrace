@@ -95,7 +95,6 @@ class StageTests(unittest.TestCase):
         self.runtime.finish(episode, task_success=True)
         self.runtime.release_completed()
         self.assertEqual(dynamic.digest(dispatcher.registry), before)
-
     def test_operand_probe_keeps_the_first_eligible_prefix_and_candidates(self):
         registry = deepcopy(self.dispatcher.registry)
         source, target = (registry['aliases'][name] for name in ('add', 'format'))
@@ -601,7 +600,6 @@ class StageTests(unittest.TestCase):
                 self.assertEqual(report['operand_memory']['new_literal_proposals'], int(variant == 'recurrence'))
                 self.assertEqual(report['operand_memory']['new_confirmed_links'], 0)
                 self.assertEqual(runtime.engine.operand_window, (set(), {}))
-
     def test_proposal_exposure_cannot_write_its_own_confirmation(self):
         root = self.runtime.root/'exposure'
         root.mkdir()
@@ -675,7 +673,6 @@ class StageTests(unittest.TestCase):
             self.assertFalse(self.runtime.engine.logs)
             self.assertFalse(self.runtime.engine.groups)
             self.assertNotIn('heldout', self.dispatcher.registry['aliases'])
-
     def test_no_extra_rollouts_or_execution_truth_labels(self):
         episodes = self.episodes()
         for episode in episodes:
@@ -705,7 +702,6 @@ class StageTests(unittest.TestCase):
         self.episodes()
         with self.assertRaises(ValueError):
             self.runtime.set_policy_step(1)
-
     def test_rejected_extra_rollout_does_not_leave_a_live_context(self):
         episodes = self.episodes()
         groups = deepcopy(self.runtime.engine.groups)
@@ -717,14 +713,12 @@ class StageTests(unittest.TestCase):
             self.execute(episode)
         self.runtime.release_completed()
         self.assertEqual(self.runtime.engine.phase, 1)
-
     def test_snapshot_options_cannot_mutate_live_nested_configuration(self):
         before = self.runtime.snapshot()
         captured = self.runtime.snapshot()
         captured['contextual']['options']['maximum_windows'] = 1
         captured['contextual']['options']['metric']['rank'] = 1
         self.assertEqual(self.runtime.snapshot(), before)
-
     def test_actor_alignment_io_failure_preserves_identity_and_requires_restore(self):
         engine = self.runtime.engine
         engine.teacher = dict(format=stage.bandit.TEACHER, dimension=1, weights=[[0.0]]*3, mean=[0.0], scale=[1.0])
@@ -744,26 +738,22 @@ class StageTests(unittest.TestCase):
         for action in (self.runtime.snapshot, lambda: self.runtime.set_policy_step(1)):
             with self.assertRaisesRegex(ValueError, 'fresh runtime'):
                 action()
-
     def test_rejected_actor_alignment_does_not_commit_policy_step(self):
         policy = (self.runtime.policy_step, self.runtime.policy_hash)
         with patch.object(self.runtime.engine, 'actor_changed', side_effect=ValueError('invalid alignment')):
             with self.assertRaisesRegex(ValueError, 'invalid alignment'):
                 self.runtime.set_policy_step(1)
         self.assertEqual((self.runtime.policy_step, self.runtime.policy_hash), policy)
-
     def test_returned_alignment_receipt_cannot_modify_saved_actor_history(self):
         report = self.runtime.set_policy_step(1)
         before = deepcopy(self.runtime.engine.actor_updates)
         report['actor'] = 'changed'
         report['drift']['reason'] = 'changed'
         self.assertEqual(self.runtime.engine.actor_updates, before)
-
     def test_unrepresentable_confidence_allocation_fails_before_collection(self):
         for options in ({'beta': 5e-324}, {'maximum_windows': 10**400}, {'epsilon': 5e-324}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 stage.settings(options)
-
     def test_publication_conflict_requires_a_fresh_paired_runtime(self):
         episodes = self.episodes()
         for episode in episodes:
@@ -860,12 +850,10 @@ class StageTests(unittest.TestCase):
         episode = self.runtime.begin('new', PLAN, split='validation')
         with self.assertRaises(ValueError):
             self.runtime.charge(episode, 'actor', {'estimated_tokens': 5})
-
     def accounting(self, episode):
         context = self.runtime.context(episode)
         return deepcopy({key: context[key] for key in ('costs', 'cost_receipts', 'actor_metered', 'pending_relations',
             'terminal_success', 'completed') if key in context})
-
     def test_invalid_cost_receipts_do_not_change_metering_state(self):
         episode = self.runtime.begin('new', PLAN, split='validation')
         before = self.accounting(episode)
@@ -875,7 +863,6 @@ class StageTests(unittest.TestCase):
             with self.subTest(kind=kind, quantities=quantities), self.assertRaises(ValueError):
                 self.runtime.charge(episode, kind, quantities)
             self.assertEqual(self.accounting(episode), before)
-
     def test_actor_cost_overflow_does_not_mark_the_episode_as_metered(self):
         episode = self.runtime.begin('new', PLAN, split='validation')
         before = self.accounting(episode)
@@ -884,7 +871,6 @@ class StageTests(unittest.TestCase):
             with self.subTest(price=price), self.assertRaises(ValueError):
                 self.runtime.charge(episode, 'actor', dict(input_tokens=counts, output_tokens=counts))
             self.assertEqual(self.accounting(episode), before)
-
     def test_cost_overflow_within_and_across_categories_preserves_prior_receipts(self):
         episode = self.runtime.begin('new', PLAN, split='validation')
         self.runtime.engine.options.update(tool_price=1., retrieval_price=1.)
@@ -894,7 +880,6 @@ class StageTests(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError):
                 self.runtime.charge(episode, kind, dict(seconds=1e308))
             self.assertEqual(self.accounting(episode), before)
-
     def test_absorbing_label_requires_measured_actor_usage_and_can_retry_after_validation(self):
         episodes = self.episodes()
         episode = next(value for value in episodes if self.runtime.context(value)['ordinal'] ==
@@ -910,7 +895,6 @@ class StageTests(unittest.TestCase):
         self.assertEqual(len(self.runtime.engine.logs), 1)
         self.runtime.finish(episode, task_success=False)
         self.assertEqual(len(self.runtime.engine.logs), 1)
-
     def test_late_teacher_label_validation_leaves_pending_relations_uncommitted(self):
         episodes = self.episodes()
         episode = next(value for value in episodes if self.runtime.context(value)['ordinal'] ==
@@ -924,7 +908,6 @@ class StageTests(unittest.TestCase):
         self.assertEqual(self.runtime.engine.logs, [])
         self.runtime.finish(episode, task_success=False)
         self.assertEqual(len(self.runtime.engine.logs), 1)
-
     def test_completed_contextual_episode_cannot_accept_costs_or_new_visible_fields(self):
         episode = self.runtime.begin('new', PLAN, split='validation')
         self.execute(episode, success=False)
@@ -934,7 +917,6 @@ class StageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.runtime.engine.charge(self.runtime.context(episode), 'tools', {'seconds': 1.})
         self.assertEqual(self.accounting(episode), before)
-
     def test_phase_io_failure_cannot_retry_or_advance_the_actor_in_place(self):
         for episode in self.episodes():
             self.execute(episode)
@@ -948,7 +930,6 @@ class StageTests(unittest.TestCase):
                 action()
         self.assertEqual(self.runtime.engine.phase, phase)
         self.assertEqual(dynamic.digest(self.dispatcher.registry), registry)
-
     def test_visible_availability_comes_from_real_observed_results(self):
         episode = self.runtime.begin('new', PLAN, split='validation')
         context = self.runtime.context(episode)

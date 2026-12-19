@@ -51,14 +51,12 @@ def checkpoint_members(folder):
     identity = dict(format=CHECKPOINT_FORMAT, world_size=metadata['world_size'],
         **{key: state[key] for key in ('policy_step', 'run_id', 'arm', 'config_hash')})
     return folder, identity, sorted(names)
-
 def checkpoint_digest(path):
     digest = sha256()
     with Path(path).open('rb') as stream:
         for chunk in iter(lambda: stream.read(1024*1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
-
 def seal_checkpoint(folder):
     folder, identity, names = checkpoint_members(folder)
     if (folder/'checkpoint.json').exists():
@@ -71,7 +69,6 @@ def seal_checkpoint(folder):
         files[name] = dict(size=path.stat().st_size, sha256=checkpoint_digest(path))
     # Publish the commit record only after every rank and runtime file is complete.
     publish(folder/'checkpoint.json', json.dumps({**identity, 'files': files}, sort_keys=True, allow_nan=False))
-
 def verify_checkpoint(folder, *, full=True):
     if type(full) is not bool:
         raise ValueError('Checkpoint verification mode must be boolean')
@@ -95,7 +92,6 @@ def verify_checkpoint(folder, *, full=True):
             if checkpoint_digest(path) != item['sha256']:
                 raise ValueError('Paired checkpoint member checksum differs: '+name)
     return recorded
-
 def execution_context_fingerprint(config):
     'Bind teacher labels to control semantics, not paths or experiment names.'
     files = ('runtime.py', 'recovery.py', 'contracts.py', 'binding.py', 'guidance.py', 'ranking.py',
@@ -155,7 +151,6 @@ def schemas(dispatcher):
 def load_config(path):
     config = strict_json(Path(path).read_text(encoding='utf-8-sig'), max_text=64*1024*1024)
     return validate_config(config)
-
 def validate_config(config):
     if not isinstance(config, dict) or config.get("format") != FORMAT or config.get("arm") not in ARMS:
         raise ValueError("Unknown SEARL runtime format or arm")
@@ -388,7 +383,6 @@ class Runtime:
             context['recovery'] = new_state(question, plan)
         self.contexts[identity] = context
         return identity
-
     def search_probe(self, question, plan, probe, first_search):
         from control import search
         task = task_identity(question)
@@ -403,7 +397,6 @@ class Runtime:
         search.observe(context, first_search, prefix=True)
         context['history'].append(dict(role='tool', name='search-search', content=search.prefix_text(first_search)))
         return identity
-
     def search_delivered(self, identity, rendered, history=None):
         from control.search import delivered, digest
         context = self.active_context(identity)
@@ -413,7 +406,6 @@ class Runtime:
             if row is None or history is None:
                 raise ValueError('A delivered probe decision requires its selection and prompt history')
             row['probe_presentation'].update(visible_prompt_sha256=digest(rendered), history=history)
-
     def search_report(self, identity):
         from control import search
         context = self.context(identity)

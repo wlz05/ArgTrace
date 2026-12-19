@@ -58,6 +58,8 @@ class PriorityTests(unittest.TestCase):
         keys = list(product('AB', combinations('CDE', 2)))
         for ids in product('pq', repeat=len(keys)):
             prefix = [{u: [q], x: [], y: []} for (u, (x, y)), q in zip(keys, ids)]
+            frozen = priority.freeze(priority.compile_menus(prefix))
+            self.assertTrue(all(not row[1] for row in frozen['index'].values()))
             for (u, group), actual in zip(keys, ids):
                 suffix = []
                 for pair in (group, 'UV'):
@@ -70,6 +72,9 @@ class PriorityTests(unittest.TestCase):
                     folded, _ = priority.fold(rows)
                     possible = priority.first(priority.compile_menus(folded), [u, 'T'])
                     self.assertEqual(set(possible), {u, 'T'} if trial == actual else {'T'})
+                    updated = priority.freeze(priority.compile_menus(folded))
+                    chosen, _ = priority.decide(updated, {u: 1, 'T': 2})
+                    self.assertEqual(chosen, None if trial == actual else 'T')
     def test_projected_correction_matches_refitting_after_each_deletion(self):
         for readings in product([(1, 1), (1, -1), (.5, .2), (0, 0)], repeat=4):
             for semantic in [-.7, 0, .3]:

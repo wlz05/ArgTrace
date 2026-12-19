@@ -7,6 +7,7 @@ import asyncio
 from copy import deepcopy
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -22,6 +23,65 @@ import bootstrap as bootstrap
 TOOLS = [{'name': 'choose', 'parameters': {'type': 'object', 'required': ['tier'],
           'properties': {'tier': {'type': 'string', 'enum': ['budget', 'premium']}, 'limit': {'type': 'integer'}}}}]
 class BindingTests(unittest.TestCase):
+    def test_outside_pairs_include_mismatched_and_unaffected_questions(self):
+        point = dict(turn=2, prefix_sha256='a'*64, candidates_sha256='b'*64)
+        def write(path, content):
+            path.write_text(json.dumps(content), encoding='utf-8')
+        def lines(path, rows):
+            path.write_text(''.join(json.dumps(row)+'\n' for row in rows), encoding='utf-8')
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            judge = dict(split='validation', samples_per_question=1, dataset=dict(sha256='b'*64), arms={})
+            report = dict(complete=True, arms={})
+            for mode in ('anchored', 'deployed'):
+                deployed = mode == 'deployed'
+                folder = root/mode
+                (folder/'runtime').mkdir(parents=True)
+                protocol = dict(format=audit_script.evidence.OPERAND_PROBE_FORMAT, mode=mode, split='validation',
+                    checkpoint_sha256='a'*64, dataset_sha256='b'*64, protocol_sha256='c'*64,
+                    source_sha256='d'*64, environment_sha256='e'*64)
+                write(folder/'protocol.json', protocol)
+                episodes, answers, scores = [], [], []
+                for i, success in enumerate([True, False, True, False] if deployed else [False, True, True, False]):
+                    task = str(i)*64
+                    outside = int(i < 3)
+                    shown = int(outside and deployed)
+                    usage = dict(outside=outside, unpaired=0, shown=shown, matched=shown)
+                    if outside:
+                        usage['first'] = dict(point, hints_sha256=('f' if i == 1 and deployed else 'e')*64)
+                    episodes.append(dict(format=audit_script.OUTCOME_FORMAT, task_id=task, split='validation',
+                        operand_probe=protocol, variant='priority', collection_branch=False, priority_usage=usage,
+                        operand_usage=dict(offered=shown, references=shown, matched_hints=shown),
+                        operand_opportunities={'proposed': point} if outside else {},
+                        actor='actor', bank='bank', snapshot='snapshot', policy_step=0, runtime_sha256='a'*64))
+                    answers.append(dict(question_sha256=task, output=str(i)))
+                    scores.append(dict(question_sha256=task, sample_index=0, success=success,
+                        output_sha256=audit_script.text_hash(str(i))))
+                lines(folder/'runtime/outcomes.jsonl', episodes)
+                lines(folder/'answers.jsonl', answers)
+                write(root/(mode+'_scores.json'), scores)
+                digest = audit_script.file_digest
+                write(folder/'complete.json', dict(questions=4, answers='answers.jsonl',
+                    protocol_sha256=digest(folder/'protocol.json'), answers_sha256=digest(folder/'answers.jsonl'),
+                    outcomes_sha256=digest(folder/'runtime/outcomes.jsonl')))
+                judge['arms'][mode] = dict(sha256=digest(folder/'answers.jsonl'), missing_scored_zero=0)
+                report['arms'][mode] = dict(correct=2)
+            write(root/'judge_protocol.json', judge)
+            write(root/'judge_report.json', dict(report, protocol_sha256=audit_script.digest(judge)))
+            result = audit_script.outside_comparison(root/'anchored', root/'deployed', root)
+            strata = result['first_opportunity']
+            self.assertEqual(result['all_questions']['net'], 0)
+            self.assertEqual(strata['matched']['contribution_to_full_delta'], .25)
+            self.assertEqual(strata['mismatched']['losses'], 1)
+            self.assertEqual(strata['neither']['both_wrong'], 1)
+            with self.assertRaises(ValueError):
+                audit_script.priority_receipt(episodes[0], 'anchored')
+            episodes[0]['priority_usage']['first']['prefix_sha256'] = 'c'*64
+            with self.assertRaises(ValueError):
+                audit_script.priority_receipt(episodes[0], 'deployed')
+            lines(folder/'runtime/outcomes.jsonl', episodes)
+            with self.assertRaisesRegex(ValueError, 'changed after completion'):
+                audit_script.outside_comparison(root/'anchored', root/'deployed', root)
     def bind(self, text, args, **kwargs):
         return prepare([{'role': 'user', 'content': text}], TOOLS, 'choose', args, strategy='rebind', **kwargs)
     def test_current_literal_rebinds_wrong_value_without_mutation(self):

@@ -373,6 +373,58 @@ def operand_controls(attempts, varying):
                for task, row in attempt['episodes'].items()):
             raise ValueError('Operand attempts did not restore the same runtime state')
     return shared, sorted(base['episodes'])
+def priority_receipt(row, mode):
+    'Validate first exposure before using any terminal scores.'
+    usage = row.get('priority_usage')
+    keys = {'outside', 'unpaired', 'shown', 'matched'}
+    if (mode not in ('anchored', 'deployed') or row.get('variant') != 'priority'
+            or not isinstance(usage, dict) or set(usage) not in (keys, keys | {'first'})
+            or any(type(usage[k]) is not int or usage[k] < 0 for k in keys)
+            or usage['unpaired'] > usage['outside']
+            or usage['shown'] != (usage['outside'] if mode == 'deployed' else 0)
+            or usage['shown'] > row['operand_usage']['offered']
+            or usage['matched'] > row['operand_usage']['matched_hints']
+            or (usage['matched'] and not usage['shown'])
+            or ('first' in usage) != bool(usage['outside'])):
+        raise ValueError('Missing or inconsistent priority exposure counts')
+    if not usage['outside']:
+        return None
+    point = usage['first']
+    hashes = {'prefix_sha256', 'candidates_sha256', 'hints_sha256'}
+    proposed = row['operand_opportunities'].get('proposed')
+    if (not isinstance(point, dict) or set(point) != hashes | {'turn'}
+            or type(point['turn']) is not int or proposed is None or point['turn'] < proposed['turn']
+            or any(not isinstance(point[k], str) or not re.fullmatch('[0-9a-f]{64}', point[k]) for k in hashes)
+            or (point['turn'] == proposed['turn'] and any(point[k] != proposed[k] for k in proposed))):
+        raise ValueError('Invalid first priority opportunity')
+    return point
+def outside_comparison(anchored, deployed, judge):
+    'Pair questions first. Keep unmatched or absent opportunities in the denominator.'
+    attempts = {mode: operand_attempt(folder, mode) for mode, folder in
+                (('anchored', anchored), ('deployed', deployed))}
+    shared, questions = operand_controls(attempts, 'mode')
+    if 'source_cases_sha256' in shared:
+        raise ValueError('Outside exposure requires a standalone priority probe')
+    strata = {name: [] for name in ('matched', 'mismatched', 'neither')}
+    for task in questions:
+        a, b = (priority_receipt(attempts[mode]['episodes'][task], mode) for mode in ('anchored', 'deployed'))
+        group = 'mismatched' if a != b else 'matched' if a is not None else 'neither'
+        strata[group].append(task)
+    exposure = {}
+    for mode, attempt in attempts.items():
+        exposure[mode] = {key: sum(row['priority_usage'][key] for row in attempt['episodes'].values())
+                          for key in ('outside', 'unpaired', 'shown', 'matched')}
+    scores = operand_scores(judge, attempts)
+    def summarize(tasks):
+        cells = Counter((scores['anchored'][key]['success'], scores['deployed'][key]['success']) for key in tasks)
+        gains, losses = cells[False, True], cells[True, False]
+        return dict(questions=len(tasks), gains=gains, losses=losses, both_correct=cells[True, True],
+            both_wrong=cells[False, False], net=gains-losses,
+            accuracy_delta=(gains-losses)/len(tasks) if tasks else None,
+            contribution_to_full_delta=(gains-losses)/len(questions))
+    paired = paired_summary({mode: [arm[key] for key in questions] for mode, arm in scores.items()})
+    return dict(controls=shared, exposure=exposure, all_questions=summarize(questions), paired=paired,
+        first_opportunity={name: summarize(tasks) for name, tasks in strata.items()})
 def operand_comparison(folders, judge=None):
     attempts = {mode: operand_attempt(folder, mode) for mode, folder in zip(OPERAND_PROBE_MODES, folders, strict=True)}
     shared, questions = operand_controls(attempts, 'mode')
@@ -1210,7 +1262,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     pilots = ('witnesses', 'orderpilot', 'identifypilot')
     deployments = ('witnessfinal', 'orderfinal', 'matchfinal', 'identifyfinal')
-    parser.add_argument('kind', choices=('events', 'paired', 'operands', 'sources', 'mine', 'seal', 'choices', 'lookup', *pilots, *deployments))
+    parser.add_argument('kind', choices=('events', 'paired', 'operands', 'outside', 'sources', 'mine', 'seal',
+                                         'choices', 'lookup', *pilots, *deployments))
     parser.add_argument('--input', type=Path, required=True)
     parser.add_argument('--against', type=Path)
     parser.add_argument('--source-replay', type=Path)
@@ -1273,7 +1326,11 @@ def main(argv=None):
         parser.error('Pass --guided only with a lookup comparison')
     if any(path is not None for path in (args.reminder, args.route)) and args.kind != 'lookup':
         parser.error('Pass --reminder and --route only with a lookup comparison')
-    if args.kind == 'operands':
+    if args.kind == 'outside':
+        if args.judge is None or args.deployed is None or args.confirmed is not None:
+            parser.error('Pass --input for anchored, --deployed and the paired --judge directory')
+        report = outside_comparison(args.input, args.deployed, args.judge)
+    elif args.kind == 'operands':
         if args.confirmed is None or args.deployed is None:
             parser.error('Pass all three completed attempts with --input, --confirmed and --deployed')
         report = operand_comparison((args.input, args.confirmed, args.deployed), args.judge)
