@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Collect paired CostBench policy rollouts, then train three separate Qwen adapters.'
 from __future__ import annotations

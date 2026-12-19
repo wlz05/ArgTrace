@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Prepare explicit, provenance-checked splits for the pinned MCPBase loader.'
 from __future__ import annotations
@@ -67,6 +67,29 @@ def group_keys(row):
         raise ValueError('split_group_keys must contain unique lowercase SHA256 identities')
     return keys
 
+def check_role(row, expected):
+    if not isinstance(row, dict):
+        raise ValueError("Expected an annotated input row")
+    aliases = {"val": "validation", "valid": "validation", "dev": "validation",
+               "training": "train", "testing": "test"}
+    for data in (row, row.get("extra_info")):
+        if not isinstance(data, dict):
+            continue
+        for key in ("split", "source_split", "partition"):
+            if key not in data:
+                continue
+            tag = str(data[key]).strip().casefold()
+            if aliases.get(tag, tag) != expected:
+                raise ValueError("Source row partition disagrees with the declared split")
+    return row
+def separate_fields(reference, *visible):
+    for field in visible:
+        if field is None:
+            continue
+        if not all(isinstance(path, str) and path.startswith("/") for path in (field, reference)):
+            raise ValueError("Field mappings must use JSON pointers")
+        if field == reference or field.startswith(reference + "/") or reference.startswith(field + "/"):
+            raise ValueError("Visible fields and answer fields must be disjoint")
 def pointer(row, path: str):
     'Read an explicit RFC 6901-style JSON pointer; no guessed field names.'
     if not isinstance(path, str) or not path.startswith("/"):
@@ -177,7 +200,7 @@ def read_manifest(path: Path) -> dict:
         except ValueError as error:
             raise ValueError('Floating or invalid source revisions are forbidden') from error
         source_path = Path(source["path"])
-        if source_path.is_absolute() or PureWindowsPath(source['path']).drive or PureWindowsPath(source['path']).root or '\\' in source['path']:
+        if source["path"].startswith(("~/", "file:")) or source_path.is_absolute() or PureWindowsPath(source['path']).drive or PureWindowsPath(source['path']).root or '\\' in source['path']:
             raise ValueError('Source paths must use portable relative paths from the manifest directory')
         resolved = (path.parent / source_path).resolve()
         if resolved in source_paths:
@@ -195,6 +218,7 @@ def read_manifest(path: Path) -> dict:
                 raise ValueError("Adapted input requires explicit question and answer mappings")
             if not all(isinstance(value, str) and value.startswith("/") for value in mapping.values()):
                 raise ValueError("Mappings must be JSON pointers")
+            separate_fields(mapping["answer"], mapping["question"], mapping.get("id"))
             if source.get("data_source") != "arpo" or not isinstance(source.get("ability"), str) or not source["ability"].strip():
                 raise ValueError("Adapted mode requires explicit arpo reward route and ability")
             if 'grouping' in source:
@@ -287,6 +311,7 @@ def build_plan(manifest_path: Path) -> tuple[dict, dict, dict]:
         statistics = coverage.setdefault(split, dict(grouped_rows=0, ungrouped_rows=0))
         seen = 0
         for row_number, raw in enumerate(read_rows(path, source["format"]), 1):
+            check_role(raw, split)
             row = raw if manifest["mode"] == "author_preprocessed" else adapt_row(raw, source, row_number, len(target))
             if manifest['mode'] == 'adapted_upstream':
                 source_key = (source['name'], row['extra_info']['source_id'])

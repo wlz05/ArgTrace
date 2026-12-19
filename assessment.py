@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Strict paired pass-at-one evidence with seed and template-family uncertainty.'
 from __future__ import annotations

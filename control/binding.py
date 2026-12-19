@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Rebind only evidence-backed current-task fields; never infer intent.'
 from copy import deepcopy

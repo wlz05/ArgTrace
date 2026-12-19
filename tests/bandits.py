@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Actual payload classes, one-point exploration and grouped DR checks.'
 from copy import deepcopy

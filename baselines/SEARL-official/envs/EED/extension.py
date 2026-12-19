@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 # Copyright (c) 2012 Tim Henderson and Stephen Johnson.
 # Copyright (c) 2015 Gustavo Sousa.

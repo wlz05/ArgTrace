@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Read-only, keyed comparison of EVOLT and ArgTrace SEARL-resource outputs.'
 from __future__ import annotations

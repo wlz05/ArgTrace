@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 from copy import deepcopy
 import importlib.util
@@ -118,6 +118,18 @@ class DatasetPrepareTests(unittest.TestCase):
         self.manifest_file([source])
         with self.assertRaisesRegex(ValueError, "partition upstream first"):
             datasets.prepare(self.manifest)
+    def test_source_rows_cannot_override_split_or_expose_answer_columns(self):
+        for tags in ({"split": "test"}, {"extra_info": {"source_split": "val"}}, {"partition": "test"}):
+            source = self.source("training", "train", rows=[dict(q="Q", a="A", **tags)])
+            with self.assertRaisesRegex(ValueError, "disagrees"):
+                datasets.prepare(self.manifest_file([source]), self.output)
+            self.assertFalse(self.output.exists())
+        for field in ("/a", "/a/text"):
+            source = self.source("training", "train")
+            source["mapping"]["question"] = field
+            with self.assertRaisesRegex(ValueError, "disjoint"):
+                datasets.prepare(self.manifest_file([source]), self.output)
+            self.assertFalse(self.output.exists())
     def test_crosssplit_normalized_duplicate_fails(self):
         self.manifest_file([self.source("train", "train", "Hello WORLD"),
                             self.source("test", "test", '  \uff28\uff45\uff4c\uff4c\uff4f\nworld  ')])

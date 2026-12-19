@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Thread-safe Android emulator pool with Redis coordination.\n\n*   Action whitelist + sanitize_action() to reject illegal fields (e.g. x2/y2).\n*   Health-check of running emulators via adb.\n*   Automatic port recycling on failures and zombie reclaim.\n*   Ready to be imported from FastAPI server.\n'
 from __future__ import annotations

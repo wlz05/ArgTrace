@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 'Audit question and declared task-group overlap across train/dev/test files.'
 from __future__ import annotations
@@ -9,7 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
-from convert import read_rows, question_hash, group_keys
+from convert import check_role, read_rows, question_hash, group_keys
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     for split in ("train", "validation", "test"):
@@ -54,6 +54,7 @@ def audit(paths: dict[str, Path], field: str) -> dict:
         for row in rows(path):
             if not isinstance(row, dict):
                 raise ValueError("Dataset row must be an object")
+            check_role(row, split)
             identity = question_hash(question(row, field))
             if identity in seen:
                 raise ValueError('Duplicate normalized question inside '+split+'; no silent deduplication')

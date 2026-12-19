@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2023 The vLLM team.

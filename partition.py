@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 # Prepare explicit grouped splits without guessing fields or borrowing test data.
 from __future__ import annotations
@@ -12,7 +12,7 @@ import unicodedata
 from benchmark import checked
 from control.contracts import publish, publish_chunks
 from catalogue import benchmark, pinned_revision, relative_path
-from convert import file_hash, normalized_question, pointer, read_rows
+from convert import check_role, file_hash, normalized_question, pointer, read_rows, separate_fields
 SPLITS = ("train", "validation", "test")
 FORMAT = "evocond_benchmark_splits_v1"
 def identity(value):
@@ -20,6 +20,7 @@ def identity(value):
         raise ValueError("Task and group identities must be nonempty strings or integers")
     return json.dumps(unicodedata.normalize('NFKC', str(value)).strip(), ensure_ascii=True)
 def normalize(rows, id_field, prompt_field, group_fields, reference_field, context_field=None):
+    separate_fields(reference_field, prompt_field, context_field, id_field)
     if not group_fields or len(group_fields) != len(set(group_fields)):
         raise ValueError("Declare unique group fields; prompt views must share a task group")
     records, parents, labels, ids = [], [], {}, set()
@@ -75,7 +76,7 @@ def partition(records, fractions, seed):
         start += count
     return {split: [row for row in records if assignment[row["group"]] == split] for split in SPLITS}
 def prepare(args):
-    if args.policy not in ('preserve', 'partition-train', 'development-holdout') or args.source_split not in SPLITS:
+    if args.policy != 'preserve' or args.source_split not in SPLITS:
         raise ValueError('Declare a supported split policy and source split')
     if type(args.seed) is not int or args.seed < 0:
         raise ValueError('Partition seeds must be nonnegative integers')
@@ -88,22 +89,14 @@ def prepare(args):
     before = file_hash(source)
     if before != args.sha256:
         raise ValueError("Source SHA256 does not match")
-    records = normalize(read_rows(source, args.format), args.id_field, args.prompt_field, args.group_fields.split(","), args.reference_field, args.context_field)
+    rows = (check_role(row, args.source_split) for row in read_rows(source, args.format))
+    records = normalize(rows, args.id_field, args.prompt_field, args.group_fields.split(","), args.reference_field, args.context_field)
     if file_hash(source) != before:
         raise ValueError("Source changed during preparation")
-    if args.policy == "preserve":
-        if spec.evaluation_only and args.source_split == "train":
-            raise ValueError("This benchmark is reserved for evaluation, not an official training pool")
-        splits = {split: records if split == args.source_split else [] for split in SPLITS}
-    else:
-        fractions = tuple(float(value) for value in args.fractions.split(","))
-        if args.policy == "partition-train":
-            if spec.evaluation_only or args.source_split != "train":
-                raise ValueError("Only an explicitly declared training pool may produce training splits")
-        elif len(fractions) != 3 or fractions[0] != 0:
-            raise ValueError("Development holdout must use zero training fraction")
-        splits = partition(records, fractions, args.seed)
-    report = {"format": FORMAT, "benchmark": spec.name, "source": {"path": source.as_posix(), "sha256": before, "uri": args.source_uri, "revision": args.revision, "split": args.source_split}, "policy": args.policy, "official_partition_preserved": args.policy == "preserve", "seed": args.seed, "mapping": {"id": args.id_field, "prompt": args.prompt_field, "groups": args.group_fields.split(","), "reference": args.reference_field, "context": args.context_field}, "splits": {split: {"path": f"{split}.jsonl", "rows": len(rows), "groups": len({row['group'] for row in rows})} for split, rows in splits.items() if rows}, "notice": "Generated partitions are custom research splits, not author splits. Context must contain only information visible to the actor. Native evaluation is required."}
+    if spec.evaluation_only and args.source_split == "train":
+        raise ValueError("This benchmark is reserved for evaluation")
+    splits = {split: records if split == args.source_split else [] for split in SPLITS}
+    report = {"format": FORMAT, "benchmark": spec.name, "source": {"path": source.as_posix(), "sha256": before, "uri": args.source_uri, "revision": args.revision, "split": args.source_split}, "policy": args.policy, "official_partition_preserved": args.policy == "preserve", "seed": args.seed, "mapping": {"id": args.id_field, "prompt": args.prompt_field, "groups": args.group_fields.split(","), "reference": args.reference_field, "context": args.context_field}, "splits": {split: {"path": f"{split}.jsonl", "rows": len(rows), "groups": len({row['group'] for row in rows})} for split, rows in splits.items() if rows}, "notice": "Supplied membership retained. The caller must establish source provenance. Context must contain only information visible to the actor. Native evaluation is required."}
     report['group_identity'] = 'NFKC-normalized trimmed text; numeric and textual forms share identity'
     if args.run:
         json.dumps(report, ensure_ascii=True, allow_nan=False)
@@ -121,7 +114,7 @@ def prepare(args):
         publish(output/'split_manifest.json', json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2).encode('utf-8'))
     return report
 def arguments():
-    parser = argparse.ArgumentParser(description="Normalize local data and preserve or explicitly group its splits. Dry-run by default.")
+    parser = argparse.ArgumentParser(description="Normalize local data and preserve the supplied split. Dry-run by default.")
     parser.add_argument("--benchmark", required=True)
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
@@ -130,8 +123,7 @@ def arguments():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--source-split", choices=SPLITS, required=True)
     parser.add_argument("--format", choices=("jsonl", "parquet"), default="jsonl")
-    parser.add_argument("--policy", choices=("preserve", "partition-train", "development-holdout"), default="preserve")
-    parser.add_argument("--fractions", default="0.8,0.1,0.1", help="Group fractions for train,validation,test; holdout requires e.g. 0,0.3,0.7")
+    parser.add_argument("--policy", choices=("preserve",), default="preserve")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--id-field", required=True, help="Explicit JSON pointer for unique record ID")
     parser.add_argument("--prompt-field", required=True)

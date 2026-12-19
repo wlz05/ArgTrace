@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 PROMPT_PREFIX = '\nYou are a smartphone assistant. Use the current screenshot, task instruction, and completed steps to determine the next action.\n\nChoose one action using these schemas:\n1. {"action_type": "click", "action_position": [x, y]} - Click a screen position.\n2. {"action_type": "type", "action_info": "<text_input>", "action_position": [x, y]} - Enter text.\n3. {"action_type": "scroll", "action_info": "up/down/left/right", "action_position": [x, y]} - Scroll the screen.\n4. {"action_type": "navigate_back"} - Return to the previous page.\n5. {"action_type": "navigate_home"} - Return to the home screen.\n6. {"action_type": "wait"} - Pause briefly.\n7. {"action_type": "enter"} - Press Enter.\n8. {"action_type": "complete"} - Mark the task complete.\n9. {"action_type": "impossible"} - Mark the task currently impossible.\n\nReturn exactly this format:\n<think>Your reasoning</think>\n<answer>{"action_type": ..., ...}</answer>\n'
 

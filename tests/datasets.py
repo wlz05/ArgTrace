@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 # Check split isolation and native evaluation contracts without model execution.
 from argparse import Namespace
@@ -270,17 +270,17 @@ class DatasetInterfacesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir='.') as folder:
             root = Path(folder).resolve().relative_to(Path.cwd())
             args = self.preparation(root)
-            args.run, args.policy, args.fractions = True, 'development-holdout', '0,.3,.7'
+            args.run = True
             link = os.link
             def interrupted(source, target):
-                if Path(target).name == 'test.jsonl':
+                if Path(target).name == 'split_manifest.json':
                     raise OSError('Interrupted split publication')
                 return link(source, target)
             with patch('control.contracts.os.link', side_effect=interrupted), self.assertRaises(OSError):
                 prepare(args)
             output = Path(args.output)
-            self.assertTrue(load_cases(output/'validation.jsonl'))
-            self.assertFalse((output/'test.jsonl').exists())
+            self.assertTrue(load_cases(output/'test.jsonl'))
+            self.assertFalse((output/'validation.jsonl').exists())
             self.assertFalse((output/'split_manifest.json').exists())
             self.assertEqual(list(output.glob('.evocond-*.tmp')), [])
 
@@ -328,12 +328,25 @@ class DatasetInterfacesTests(unittest.TestCase):
                 prepare(args)
             args.policy, args.fractions = "development-holdout", "0,0.3,0.7"
             args.run = True
+            with self.assertRaisesRegex(ValueError, "split policy"):
+                prepare(args)
+            self.assertFalse(Path(args.output).exists())
+            args.policy = "preserve"
             report = prepare(args)
-            self.assertFalse(report["official_partition_preserved"])
-            self.assertNotIn("train", report["splits"])
+            self.assertTrue(report["official_partition_preserved"])
+            self.assertEqual(set(report["splits"]), {"test"})
             self.assertTrue(load_cases(Path(args.output) / "test.jsonl"))
             with self.assertRaises(FileExistsError):
                 prepare(args)
+    def test_reference_cannot_be_a_visible_field_or_nested_in_context(self):
+        with tempfile.TemporaryDirectory(dir=".") as folder:
+            args = self.preparation(Path(folder).resolve().relative_to(Path.cwd()))
+            args.run = True
+            for field in ("/question", "/tools", "/tools/answer", "/id"):
+                args.reference_field = field
+                with self.assertRaisesRegex(ValueError, "disjoint"):
+                    prepare(args)
+                self.assertFalse(Path(args.output).exists())
     def test_wrong_hash_and_floating_revision(self):
         with self.assertRaises(ValueError):
             make_protocol("toolhop", "bad", "v1", "v1", "qwen", "arm", 42)

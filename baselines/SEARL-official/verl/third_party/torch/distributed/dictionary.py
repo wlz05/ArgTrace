@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 # official torch 2.6.0 set_model_state_dict API leads to OOM
 # this is a copy of torch/distributed/checkpoint from torch 2.7.0

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
+# ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
 # Keep maintained Python sources compact, ASCII-only and portable.
 import ast
@@ -20,7 +20,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 import warnings
 ROOT = Path(__file__).resolve().parents[1]
-TITLE = 'ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source'
+TITLE = 'ArgTrace: When a Tool Call Resolves a Choice It Never Faced'
 ROLES = {'metric': 'Context Metric', 'relations': 'Conditional Relations', 'dynamic': 'Capability Admission',
     'identity': 'Identity Alignment', 'residual': 'Identity Alignment', 'mixing': 'Directional Fusion',
     'bandit': 'Adoption Teacher', 'subtasks': 'Task Decomposition', 'stage': 'Co Evolution',
