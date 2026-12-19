@@ -3,16 +3,17 @@
 
 'Frozen phase retrieval, one-point collection, and barrier-only publication.'
 from __future__ import annotations
+from collections import Counter
 from copy import deepcopy
 import json
 import math
 from pathlib import Path
 import time
-from control import bandit, drift, dynamic, evidence, fatigue, mixing as fusion, identity, metric, relations, subtasks, whole, windows
+from control import bandit, drift, dynamic, evidence, fatigue, mixing as fusion, identity, metric, priority, relations, subtasks, whole, windows
 from control.context import embedding
 from control.context import visible
 FORMAT = 'evocond_contextual_stage_v6'
-BINDING_MODES = ('explicit', 'recurrence', 'dataflow', 'witnesses', 'identification')
+BINDING_MODES = ('explicit', 'recurrence', 'dataflow', 'witnesses', 'identification', 'priority')
 OPERAND_MODES = ('references', *BINDING_MODES)
 DEFAULTS = dict(recall=12, top_k=3, neighbors=8, horizon=128, limit=64, bandwidth=1.0, decay=1.0,
                 shrinkage=1.0, epsilon=.2, rollouts=8, seed=42, variant='full', horizon_steps=7,
@@ -73,7 +74,10 @@ class Engine:
         self.options = settings(runtime.config['contextual'])
         self.operand_mode = self.options['variant'] in OPERAND_MODES
         self.operand_memory = self.options['variant'] in BINDING_MODES
-        self.identification = self.options['variant'] == 'identification'
+        self.priority = self.options['variant'] == 'priority'
+        self.identification = self.priority or self.options['variant'] == 'identification'
+        self.default_arm = 'priority' if self.priority else 'stable'
+        self.fit_sources = priority.fit if self.priority else evidence.fit_identification_banks
         self.witness_study = self.identification or self.options['variant'] == 'witnesses'
         self.operand_inference = self.witness_study or self.options['variant'] in ('recurrence', 'dataflow')
         self.encoder, self.encoder_id = runtime.encoder, runtime.config['encoder_id']
@@ -89,7 +93,7 @@ class Engine:
             raise ValueError('Identification needs pre-decision producer groups')
         runtime.dispatcher.replace_registry(registry, expected_sha256=dynamic.digest(runtime.dispatcher.registry))
         self.alignment = identity.initialize(registry, self.encoder, self.encoder_id)
-        if self.operand_mode or self.options['variant'] in ('simple', 'noidentity'):
+        if (self.operand_mode and not self.priority) or self.options['variant'] in ('simple', 'noidentity'):
             self.alignment.update(frozen=True, objective='fixed_identity_no_alignment_fit')
         else:
             self.alignment = identity.fit(registry, self.encoder, self.alignment, steps=self.options['alignment_steps'])
@@ -126,7 +130,7 @@ class Engine:
             teacher=dynamic.digest(self.teacher), teacher_bottom=self.teacher_bottom, options=self.options, **witness_identity))
     def deployed_witness_memory(self):
         probe = self.runtime.operand_probe or {}
-        arm = probe.get('witness_arm', 'stable' if self.identification and self.witness_bank_hashes else None)
+        arm = probe.get('witness_arm', self.default_arm if self.identification and self.witness_bank_hashes else None)
         if arm is None:
             return self.registry['operands'], None
         if self.witness_deployment is None:
@@ -137,7 +141,7 @@ class Engine:
             if base['proposals']:
                 raise ValueError('Matched witness arms require a shared explicit-only bank')
             if self.identification:
-                banks, support = evidence.fit_identification_banks(base, self.published_pool, self.options['limit'])
+                banks, support = self.fit_sources(base, self.published_pool, self.options['limit'])
             elif arm in evidence.MATCH_ARMS:
                 banks, support = evidence.fit_match_banks(base, self.match_pool, self.options['limit'])
             elif arm in evidence.ORDER_ARMS:
@@ -209,7 +213,7 @@ class Engine:
             visible = not train or (not self.identification and draw[0] in '01234567')
             active = bool(evidence.operand_proposals(self.registry['operands']))
             if self.identification and visible and self.witness_bank_hashes:
-                arm = (self.runtime.operand_probe or {}).get('witness_arm', 'stable')
+                arm = (self.runtime.operand_probe or {}).get('witness_arm', self.default_arm)
                 _, deployment = self.deployed_witness_memory()
                 active = bool(deployment['support']['eligible_groups'][arm])
             context['operand_policy'] = dict(show_proposals=visible, proposals_in_bank=active,
@@ -339,6 +343,19 @@ class Engine:
         def presentation(ranking):
             return [deepcopy(by_version[row['version']]) for row in ranking if row['version'] in by_version]
         probe = context.get('search_probe')
+        shifts, audit, guidance = {}, [], None
+        if self.priority and context['operand_policy']['show_proposals']:
+            memory, _ = self.deployed_witness_memory()
+            recalled = presentation(result['candidates'])
+            # Hints are addressed by tool name in the actor protocol.
+            names = Counter(row['name'] for row in recalled)
+            recalled = [row for row in recalled if names[row['name']] == 1]
+            guidance = evidence.operands(memory, registry['semantic'], recalled, context['calls'],
+                allow_proposals=True, match_audit=audit)
+            mode = (self.runtime.operand_probe or {}).get('mode', 'deployed')
+            if self.options['fixed_alpha'] is None and mode == 'deployed' and not probe:
+                shifts = priority.teach(result, registry, self.alignment, self.encoder, view,
+                    guidance, recalled, context['calls'])
         swap_pair = []
         if probe and index == 0:
             from control.search import adjacent
@@ -353,6 +370,8 @@ class Engine:
             context['mark_status'] = 'observed' if marked else 'single_class' if len(classes) == 1 else 'unsupported'
         model = self.deployed_teacher() if result['edge_support'] and context['phase_snapshot'] == self.snapshot else None
         fixed = self.options['fixed_alpha']
+        if shifts:
+            fixed = 1.0
         if self.options['variant'] not in fusion.LEARNED and fixed is None:
             fixed = 0.0 if self.operand_mode or self.options['variant'] == 'semantic' else .5
         if not result['edge_support']:
@@ -400,7 +419,9 @@ class Engine:
             operand_probe = self.runtime.operand_probe
             hints = []
             # Learn from unprompted copies, including when explicit links already exist.
-            if self.operand_memory and (visible or not self.identification):
+            if guidance is not None:
+                hints = [hint for tool in output['schemas'] for hint in guidance if hint['tool'] == tool['name']]
+            elif self.operand_memory and (visible or not self.identification):
                 memory, _ = self.deployed_witness_memory()
                 hints = evidence.operands(memory, registry['semantic'], output['schemas'], context['calls'], allow_proposals=visible)
             if operand_probe is not None:
@@ -441,11 +462,15 @@ class Engine:
         if self.operand_mode:
             telemetry['operand_hints'] = len(output['operand_hints'])
             telemetry['proposed_operand_hints'] = sum(row.get('status') == 'proposed' for row in output['operand_hints'])
+        if self.priority:
+            output['priority'] = dict(scopes=dict(Counter(audit)), score_shifts=shifts,
+                reordered=output['payload_hash'] != output['semantic_payload_hash'])
+            telemetry['priority'] = output['priority']
         with (self.runtime.root/'retrievals.jsonl').open('a', encoding='utf-8') as stream:
             stream.write(json.dumps(telemetry, sort_keys=True, allow_nan=False)+'\n')
         self.charge(context, 'retrieval', dict(seconds=time.monotonic()-started))
         context['selection_cache'][turn] = deepcopy(output)
-        if not self.operand_mode:
+        if not self.operand_mode or self.priority:
             context['relation_context'] = dict(features=result['context_features'], context=deepcopy(view), requirements=view['requirements'])
         return output
     def finish(self, context, success):
@@ -453,12 +478,14 @@ class Engine:
             return
         if type(success) is not bool:
             raise ValueError('Training publication requires actual terminal correctness')
-        if self.operand_mode:
+        if self.operand_mode and not (self.priority and context['operand_policy']['allow_write']):
             context.update(terminal_success=success, pending_relations=[])
             return
         store = identity.catalogue(context['dispatcher'].registry)
         events = []
         for left, right in zip(context['invocations'], context['invocations'][1:]):
+            if self.priority and not left.get('success'):
+                continue
             source, target = left.get('tool_version'), right.get('tool_version')
             if source not in store['versions'] or target not in store['versions'] or not right.get('relation_context'):
                 continue
@@ -550,8 +577,16 @@ class Engine:
                                 collect(witnesses, candidates, base)
                             if recurrence:
                                 evidence.collect_operands(shadow, sorted(repeated), base)
-                continue
+                if not self.priority:
+                    continue
             events = [deepcopy(event) for row in rows for event in row['pending_relations']]
+            if self.priority:
+                # An aligned capability never inherits another version's transitions.
+                for event in events:
+                    event.update(source=event['source_version'], target=event['target_version'])
+                if events:
+                    registry['relations'] = relations.observe(registry['relations'], events, base_id=base, actor=self.actor)
+                continue
             store = identity.catalogue(registry)
             for row in rows:
                 if row.get('terminal_success') is True:
@@ -576,7 +611,7 @@ class Engine:
                 registry['operand_recurrence'], operand_report['recurrence_shadow'] = evidence.publish_operands(
                     registry['operand_recurrence'], explicit, shadow, self.options['limit'])
             if self.witness_study:
-                fit = evidence.fit_identification_banks if self.identification else evidence.fit_witness_banks
+                fit = self.fit_sources if self.identification else evidence.fit_witness_banks
                 banks, support = fit(registry['operands'], pool, self.options['limit'])
                 witness_fit = dict(bank_hashes={arm: dynamic.digest(bank) for arm, bank in banks.items()}, support=support)
                 if not self.identification and all('orders' in row for row in pool.values()):
@@ -628,7 +663,7 @@ class Engine:
             alignment_frozen=self.alignment['frozen'], phase_auxiliary_seconds=time.monotonic()-started,
             actor_update_ready=boundary, public_bank_published=boundary, bottom=self.bottom,
             window_role='co_evolution_barrier' if boundary else 'fixed_bottom_teacher_update_then_deployment')
-        fit_alignment = boundary and not self.operand_mode and self.options['variant'] not in ('simple', 'noidentity')
+        fit_alignment = boundary and (self.priority or not self.operand_mode) and self.options['variant'] not in ('simple', 'noidentity')
         next_alignment = identity.fit(registry, self.encoder, self.alignment, steps=self.options['alignment_steps'],
             fit_ids=groups) if fit_alignment else deepcopy(self.alignment)
         next_whole = whole.fit(registry, self.encoder, next_alignment, self.whole, next_metric, actor=self.actor,
@@ -745,7 +780,7 @@ class Engine:
             supported = tuple(set(evidence.WITNESS_ARMS+arms) for arms in
                 ((), evidence.ROLE_ARMS, (*evidence.ROLE_ARMS, 'conditional'), evidence.ORDER_ARMS[:-1], evidence.ORDER_ARMS))
             if self.identification:
-                supported = (set(evidence.IDENTIFICATION_ARMS),)
+                supported = ({'priority'},) if self.priority else (set(evidence.IDENTIFICATION_ARMS),)
             elif 'match_pool' in state:
                 evidence.validate_match_pool(state['match_pool'])
                 witness_identity['match_sha256'] = dynamic.digest(state['match_pool'])

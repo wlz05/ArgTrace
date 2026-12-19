@@ -36,6 +36,14 @@ class StudyTests(unittest.TestCase):
                 'maximum_windows': max(1, schedule['total_teacher_evaluations'])}
         return dict(config=config, schedule=schedule, split_audit={'datasets': {'train': {'rows': questions}}})
 
+    def test_priority_separates_changed_menus_from_reranking(self):
+        values = study.matrix(self.config(), 'priority', [42])
+        self.assertEqual(list(values), ['identification/seed42', 'transfer/seed42', 'priority/seed42'])
+        study.inventory(values)
+        for value in values.values():
+            study.prepared(value, self.prepared_fixture(value), ROOT)
+        self.assertEqual(values['transfer/seed42']['contextual']['fixed_alpha'], 0.0)
+        self.assertIsNone(values['priority/seed42']['contextual']['fixed_alpha'])
     def test_identification_trains_one_actor_per_seed_on_the_original_schedule(self):
         values = study.matrix(self.config(), 'identification', [42])
         self.assertEqual(list(values), ['identification/seed42'])

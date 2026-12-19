@@ -1039,12 +1039,14 @@ def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None
     roles = memory.get('role_rules', {}) if allow_proposals else {}
     indices = {call['call_id']: i for i, call in enumerate(ledger)} if roles else {}
     groups = memory.get('match_rules', {}) if allow_proposals else {}
+    priorities = memory.get('priorities', {}) if allow_proposals else {}
     positions = {}
-    outputs = _contrast_sources(ledger, None, len(ledger), positions) if groups else {}
+    outputs = _contrast_sources(ledger, None, len(ledger), positions) if groups or priorities else {}
     hints = []
     for tool in schemas:
         target = tool['tool_version']
-        if target not in roles and target not in groups and not any(target in table for table, _ in tables):
+        if target not in roles and target not in groups and target not in priorities and not any(
+                target in table for table, _ in tables):
             continue
         spec = tools[target]
         schema = function_schema(spec['code'], spec['name'])
@@ -1056,6 +1058,11 @@ def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None
             if provisional and target in groups:
                 choices = _match_choices(groups[target], outputs, positions, ledger, schema, blocked,
                     slot, locations, match_audit)
+            if provisional and target in priorities:
+                from control.priority import choices as live_rules
+                rules = live_rules(priorities[target], outputs, schema, match_audit)
+                choices = _match_choices(rules, outputs, positions, ledger, schema, blocked,
+                    slot, locations, None)
             for version, path, field, *rivals in table.get(target, ()):
                 if field not in schema['required'] or field in blocked or (slot is not None and slot != field):
                     continue

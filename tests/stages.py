@@ -347,6 +347,90 @@ class StageTests(unittest.TestCase):
             runtime.finish(episode)
             receipt = json.loads((folder/'outcomes.jsonl').read_text(encoding='utf-8'))['witness_deployment']
             self.assertEqual((receipt['calls'], receipt['result'], receipt['oracle']), (3, 'correct', 'passed'))
+    def test_priority_teacher_reranks_only_a_supported_version_pair(self):
+        from control import priority
+        from control.context import visible
+        registry = identity.attach(self.dispatcher.registry)
+        a, b, c = (registry['aliases'][name] for name in ('add', 'format', 'report'))
+        store = registry['capabilities']['versions']
+        view = visible('sum')
+        memory = relations.new()
+        def event(source):
+            return dict(source=source, target=b, source_version=source, target_version=b,
+                feedback=1, features=[1], granularity='terminal')
+        def read():
+            registry['relations'] = memory
+            rows = [dict(version=v, canonical=store[v], semantic=score, structure=score, edges=[])
+                    for v, score in [(c, .01), (b, 0)]]
+            result = dict(context_features=[1], candidates=rows, rankings={0.0: rows[:1], 1.0: rows[:1]},
+                          abstention={})
+            priority.teach(result, registry, self.runtime.engine.alignment, Encoder(), view,
+                [dict(tool='format', status='proposed', value={REFERENCE: dict(call_id='id', path='')})],
+                [dict(name='format', tool_version=b)], [dict(call_id='id', tool_version=a)])
+            return result['rankings'][1.0][0]['version']
+        for base in ('q', 'r'):
+            memory = relations.observe(memory, [event(c)], base_id=base, actor='frozen')
+        self.assertEqual(read(), c)
+        memory = relations.observe(memory, [event(a)]*8, base_id='q', actor='frozen')
+        self.assertEqual(read(), c)
+        memory = relations.observe(memory, [event(a)], base_id='r', actor='frozen')
+        self.assertEqual(read(), b)
+    def test_priority_uses_absent_producers_without_copying_their_values(self):
+        root = self.runtime.root/'priority'
+        root.mkdir()
+        config = dict(self.config, root=str(root), registry_path=str(root/'registry.json'),
+            contextual=dict(self.config['contextual'], variant='priority', top_k=4, frozen_batches=2))
+        dispatcher = dispatcher_class()(config['registry_path'], Backend(), initial_registry=self.dispatcher.registry)
+        runtime = Runtime(config, dispatcher, encoder=Encoder())
+        versions = dispatcher.registry['aliases']
+        def prefix(question, split, names, values):
+            episode = runtime.begin(question, PLAN, split=split)
+            runtime.select(episode)
+            runtime.assistant(episode, 'Read outputs')
+            records = [runtime.observe(episode, name, dict(value=value), success=True,
+                version=versions[name], arguments=dict(x=2, y=3)) for name, value in zip(names, values, strict=True)]
+            return episode, records, runtime.select(episode)
+        for index, pair in enumerate([('report', 'add'), ('verify', 'report')]*2):
+            for _ in range(2):
+                episode, _, selection = prefix('Training '+str(index), 'train', pair, [9, 7])
+                self.assertEqual(selection['operand_hints'], [])
+                self.assertFalse(selection['priority']['score_shifts'])
+                runtime.assistant(episode, 'Consume the preferred result')
+                runtime.observe(episode, 'format', 8, success=True, version=versions['format'],
+                    arguments=dict(x=7, y=1), source_consumer=True)
+                runtime.finish(episode, task_success=True)
+            runtime.release_completed()
+            if index == 2:
+                episode, _, selection = prefix('Before barrier', 'validation', ['verify', 'add'], [21, 25])
+                self.assertEqual(selection['operand_hints'], [])
+                runtime.finish(episode)
+                runtime.release_completed()
+        state = json.loads(json.dumps(runtime.snapshot()))
+        self.assertEqual(set(state['contextual']['witness_bank_hashes']), {'priority'})
+        dispatcher = dispatcher_class()(config['registry_path'], Backend())
+        runtime = Runtime(config, dispatcher, encoder=Encoder())
+        runtime.restore(state)
+        registry = dynamic.digest(dispatcher.registry)
+        edge = dispatcher.registry['relations']['edges'][relations.key(versions['add'], versions['format'])]
+        self.assertEqual(len(edge['events']), 2)
+        for names, values in [(['verify', 'add'], [30, 41]), (['add', 'verify'], [41, 30])]:
+            episode, records, selection = prefix('Changed menu', 'validation', names, values)
+            hint, = selection['operand_hints']
+            self.assertEqual(hint['value'][REFERENCE], dict(call_id=records[names.index('add')]['call_id'],
+                                                          path='/value'))
+            self.assertEqual(hint['argument'], 'x')
+            self.assertEqual(selection['priority']['scopes']['unpaired'], 1)
+            self.assertGreater(selection['priority']['score_shifts'][versions['format']], 0)
+            self.assertEqual(runtime.select(episode)['priority'], selection['priority'])
+            runtime.finish(episode)
+            runtime.release_completed()
+        episode, _, tied = prefix('Two aliases', 'validation', ['add', 'verify'], [30, 30])
+        self.assertEqual(tied['operand_hints'], [])
+        self.assertFalse(tied['priority']['score_shifts'])
+        self.assertEqual(tied['payload_hash'], tied['semantic_payload_hash'])
+        runtime.finish(episode)
+        runtime.release_completed()
+        self.assertEqual(registry, dynamic.digest(dispatcher.registry))
     def test_identification_hides_prior_links_and_ignores_revised_training_goals(self):
         root = self.runtime.root/'unprompted'
         root.mkdir()

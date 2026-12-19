@@ -2,7 +2,18 @@
 
 **ArgTrace** identifies which earlier tool result can supply a later argument. Successful traces can remain ambiguous even when they recur. ArgTrace records which sources each question rules out. It suggests a source only when the same candidate survives alone after removing any one question and its value is distinguishable in the current execution.
 
-The [identification study](#identifying-a-source-across-questions) keeps tools in semantic order and varies the argument references shown to the agent. The `dataflow` suite tests an earlier pairwise rule. The separate ordering study tests how the benefit of rearranging tools changes as the agent improves. Its teacher and ordering policies are outside the ArgTrace identification pipeline.
+**What can an agent infer when the available sources change?** Two results can compete for an argument even if they never appeared together during training. An absent source can connect the evidence that distinguishes them. The [changing-source study](#binding-across-changing-source-sets) asks which choices follow from every priority order consistent with the observations, even after removing one training question.
+
+### Pipeline
+
+| Stage | Input and decision | Output |
+| --- | --- | --- |
+| [Plan and align](control/subtasks.py) | Decompose the goal into dependent subtasks. Align tool descriptions with capability identities while keeping execution order in a separate store. | A ready subtask and a semantic shortlist. |
+| [Admit a tool](control/identity.py) | Retrieve similar descriptions. Check the interface and compare behavior on distinct inputs before sharing a capability. | A new or shared capability with an immutable tool version. |
+| [Update evidence](control/evidence.py) | Collect argument exclusions from successful, unprompted training calls. Aggregate [ordered feedback](control/relations.py) by version pair and base question. | Source constraints and transition weights published at the training barrier. |
+| [Bind and rerank](control/priority.py) | Resolve the live source under every single-question deletion. The teacher retains only the score adjustment common to all deletions. | An optional live reference and a ranked tool list. |
+
+The [original identification study](#identifying-a-source-across-questions) keeps semantic order and requires the same ordered producer group. The `priority` suite compares that rule with cross-group inference and then adds reranking. The earlier `dataflow` and ordering studies use separate policies.
 
 Experiments use **8 NVIDIA H100 GPUs connected via NVLink, with 80 GB per GPU**.
 
@@ -282,6 +293,76 @@ python -B binding.py identifyfinal --input "$gated_attempt" --against "$separati
 Read `task_success` on the full split first. The `effects` section tracks changes in source decisions, actual argument use and paired task outcomes. The `complementary_stable` and `complementary_fragile` groups isolate unique sources recovered entirely from ambiguous observations. The `unmatched` group isolates violations of the copy rule. Compare coverage alongside wrong choices to distinguish corrections from withdrawals.
 
 Use the full test split for the main effect, including questions without hints and parsing failures. [Paired summaries](report.py) match question hashes and sample indices, average attempts within each question and bootstrap whole questions for a 95% percentile interval (2,000 resamples). Questions with changed fixed-prefix choices form a secondary diagnostic.
+
+## Binding across changing source sets
+
+A source can settle a decision even when it is absent. Consider three observations, each repeated on independent questions. The consumer accepts a price. Letters denote producer versions that return a price at the same path.
+
+| Available sources | Prices matching the argument | Sources ruled out as first |
+| --- | --- | --- |
+| A, B, C | A, B | C |
+| B, C, D | C, D | B |
+| B, C, D, E | B, C | D, E |
+
+Every observation is ambiguous. A and D never appeared together. Yet only A can be first in a common order. C can follow A, satisfying the remaining observations. If the live results come from A and D, ArgTrace can suggest A. Removing any row of the table restores the ambiguity.
+
+The `priority` suite tests this transfer under a fixed strict priority order for each consumer version, output path, required argument and scalar type. Different tasks can violate this assumption. A contradiction disables transfer for that scope. Priority describes which value to copy. Execution order is recorded separately.
+
+### Which live versions can come first?
+
+Let $M$ be a historical set of eligible producers and $E_M(v)$ the distinct training questions that exclude version $v$ from first place in $M$. A match with either A or B permits **one of them** to come first. It gives neither one an individual win over a third producer. For a deletion $D$ define
+
+```math
+\begin{aligned}
+\mathcal D &= \{\varnothing\}\cup\{\{q\}:q\in Q\},\\
+W_M(D) &= \{v\in M:E_M(v)\subseteq D\},\\
+\Pi_D &= \{\pi:\mathrm{first}_\pi(M)\in W_M(D)\ \text{for every }M\},\\
+F(C) &= \bigcup_{D\in\mathcal D}\{\mathrm{first}_\pi(C):\pi\in\Pi_D\}.
+\end{aligned}
+```
+
+The [priority solver](control/priority.py) first checks that the full history admits an order. For the live set $C$, it places admissible outside versions first, removing every historical set whose first choice is settled. Moving such a version forward preserves the first live choice. At the fixed point, each admissible live version can head a feasible completion. A bit mask runs all deletions together. A version excluded by two distinct questions cannot return after one deletion.
+
+The [reference resolver](control/evidence.py) offers a proposal only when $F(C)$ is a singleton and its typed value is distinct. New versions enter the comparison as possible rivals. A full scope that exceeds the remaining comparison budget is skipped. Explicit references retain precedence.
+
+### Why question identity matters
+
+Consider two chains of pairwise preferences. Each comparison occurs once in both histories.
+
+| History | A over B | B over C | A over D | D over C | Live set {A, C} |
+| --- | --- | --- | --- | --- | --- |
+| Shared failure | q1 | q2 | q1 | q2 | Abstain |
+| Independent chains | q1 | q1 | q2 | q2 | A |
+
+Deleting q1 in the first history removes both ways out of A. In the second, either deletion leaves a complete chain. In the pairwise case, a source is stable exactly when it still reaches every live rival after each deletion, assuming an acyclic history. The [enumeration tests](tests/priorities.py) also cover ambiguous matches that require the full set rule.
+
+This distinction also gives a memory lower bound. Take a complete bipartite comparison graph with $n$ versions on each side. Each arc $L_i \succ R_j$ is supported by one of $N\ge 2$ question IDs. To read the ID on a particular arc, append two routes to a fresh T. Give $R_j \succ T$ and $U \succ T$ two independent witnesses each, and support $L_i \succ U$ only with question $x$. For the previously unseen pair $L_i,T$, a single deletion breaks both routes exactly when $x$ is the ID on $L_i \succ R_j$. Thus all $N^{n^2}$ assignments require distinct states in a deterministic one-pass solver supporting arbitrary continuations and recurring IDs. The lower bound is $n^2\log_2 N$ bits. A table storing absence, one ID or multiple distinct IDs per directed pair matches this order for pairwise observations.
+
+### A teacher for retrieval
+
+The next ready subtask supplies the semantic query. The aligned capability representation shares description and interface information. New tools enter through semantic recall, interface checks and behavioral probes. Source comparisons and ordered transition feedback stay with the exact versions.
+
+For a proposed producer and consumer, the teacher reads their adjacent training transitions. Each question contributes at most one unit of mass across its rollouts. Let $m_q$ be the compatible, age-weighted mass and $b_q$ its signed feedback sum. Feedback comes from a subtask score when available and otherwise from terminal correctness. Let $s$ be the semantic score, $a$ the aligned query-to-capability cosine rescaled to $[0,1]$, and $\kappa>0$ the semantic prior weight.
+
+```math
+\begin{aligned}
+z_D &= \frac{\kappa s+a\sum_{q\notin D}b_q}
+                 {\kappa+a\sum_{q\notin D}m_q},\\
+s' &= \min\left\{\max_{D\in\mathcal D}z_D,
+                 \max\left\{s,\min_{D\in\mathcal D}z_D\right\}\right\}.
+\end{aligned}
+```
+
+The teacher applies only the score change common to every deletion. One supporting question or conflicting directions leave the score unchanged. It reranks the semantic shortlist without extra rollouts. This is a per-tool score rule. The final top-k order can change. Transition feedback measures observed outcomes, while the reference test measures consistency with prior copies.
+
+```bash
+python -B run.py configs --suite priority
+python -B test.py --pattern priorities.py
+```
+
+The configuration preview starts no training. The three conditions use the same sampling budget. `identification` uses exact ordered groups, `transfer` changes the source rule while keeping semantic order, and `priority` also enables the teacher. Training hides suggestions. Evaluation reads the last published bank. Retrieval logs separate scope outcomes, per-version score shifts and changes to the displayed tools.
+
+The `priority.scopes` counts in `retrievals.jsonl` describe the recalled candidates before top-k selection. An `exact` scope already suffices on its own. A `transfer` scope uses comparisons from other orders or sets. For `unpaired`, at least one live rival never shared a retained informative comparison with the winner. The remaining counts distinguish contradictions, unresolved choices and live value ties. The final hint count can be smaller after explicit-reference precedence, disagreement across paths and top-k filtering.
 
 ## Dataflow Memory
 

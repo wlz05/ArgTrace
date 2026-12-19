@@ -16,6 +16,7 @@ SUITES = {
     'dataflow': ('searl', 'pace', 'evocond', 'references', 'explicit', 'recurrence', 'dataflow'),
     'witnesses': ('witnesses',),
     'identification': ('identification',),
+    'priority': ('identification', 'transfer', 'priority'),
 }
 CHANGES = {
     'evocond': {}, 'semantic': {'variant': 'semantic', 'fixed_alpha': 0.0},
@@ -27,6 +28,8 @@ CHANGES = {
     'recurrence': {'variant': 'recurrence'}, 'dataflow': {'variant': 'dataflow'},
     'witnesses': {'variant': 'witnesses'},
     'identification': {'variant': 'identification'},
+    'transfer': {'variant': 'priority', 'fixed_alpha': 0.0},
+    'priority': {'variant': 'priority'},
 }
 
 def actor(config):

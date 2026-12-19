@@ -59,7 +59,8 @@ def observe(memory, events, *, base_id, actor, split='train'):
         edge['events'] = sorted(edge['events'], key=lambda row: (row['clock'], row['base_id']))[-result['horizon']:]
         result['outgoing'].setdefault(edge['source'], {})[edge['target']] = max(row['clock'] for row in edge['events'])
     return result
-def estimate(memory, source, target, phi, context, *, versions=None, unconditional=False, erase=False, audit=False, metric=None, metric_context=None):
+def estimate(memory, source, target, phi, context, *, versions=None, unconditional=False, erase=False,
+             audit=False, metric=None, metric_context=None, contributions=None):
     if memory.get('format') != FORMAT:
         raise ValueError('Unknown relation store')
     phi = vector(phi)
@@ -99,6 +100,8 @@ def estimate(memory, source, target, phi, context, *, versions=None, uncondition
         return mass, signed
     for entry in entries:
         weight, numerator = terms(entry, collect=True)
+        if contributions is not None:
+            contributions[entry['base_id']] = (weight, numerator)
         weights.append(weight)
         numerators.append(numerator)
     # Eq. (6): w_uv(c) = signed_mass / (kappa + conditional_mass).
