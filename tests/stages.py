@@ -431,6 +431,39 @@ class StageTests(unittest.TestCase):
         runtime.finish(episode)
         runtime.release_completed()
         self.assertEqual(registry, dynamic.digest(dispatcher.registry))
+        points, rankings = [], []
+        for mode in ('anchored', 'deployed'):
+            folder = root/mode
+            control = dict(format=OPERAND_PROBE_FORMAT, mode=mode, split='validation',
+                checkpoint_sha256='a'*64, dataset_sha256='b'*64, protocol_sha256='c'*64,
+                source_sha256='d'*64, environment_sha256='e'*64)
+            dispatcher = dispatcher_class()(folder/'registry.json', Backend(), initial_registry=dispatcher.registry)
+            runtime = Runtime(config, dispatcher, encoder=Encoder(), probe_root=folder, operand_probe=control)
+            runtime.restore(deepcopy(state))
+            episode, records, selection = prefix('Changed menu', 'validation', ['add', 'verify'], [41, 30])
+            self.assertEqual(runtime.context(episode)['priority_usage']['outside'], 0)
+            self.assertEqual(runtime.select(episode)['priority_offer'], selection['priority_offer'])
+            rankings.append((selection['priority']['score_shifts'], selection['schemas']))
+            self.assertGreater(rankings[-1][0][versions['format']], 0)
+            shown = int(mode == 'deployed')
+            self.assertEqual(len(selection['operand_hints']), shown)
+            runtime.assistant(episode, 'Use the selected result')
+            arg = selection['operand_hints'][0]['value'] if shown else 41
+            argv, links = resolve_arguments(dict(x=arg, y=1), records)
+            runtime.observe(episode, 'format', 42, version=versions['format'], success=True,
+                arguments=argv, bindings=links)
+            runtime.finish(episode)
+            usage = json.loads((folder/'outcomes.jsonl').read_text(encoding='utf-8'))['priority_usage']
+            points.append(usage.pop('first'))
+            self.assertEqual(usage, dict(outside=1, unpaired=1, shown=shown, matched=shown))
+            runtime.release_completed()
+            episode, _, direct = prefix('Same menu', 'validation', ['report', 'add'], [30, 41])
+            self.assertEqual(direct['priority_offer']['outside'], 0)
+            self.assertEqual(len(direct['operand_hints']), 1)
+            runtime.finish(episode)
+            runtime.release_completed()
+        self.assertEqual(points[0], points[1])
+        self.assertEqual(rankings[0], rankings[1])
     def test_identification_hides_prior_links_and_ignores_revised_training_goals(self):
         root = self.runtime.root/'unprompted'
         root.mkdir()

@@ -381,6 +381,7 @@ def publish_operands(memory, explicit, witnesses, limit):
     return result, report
 OPERAND_PROBE_FORMAT = 'evocond_operand_probe_v1'
 OPERAND_PROBE_MODES = ('withheld', 'confirmed', 'deployed')
+OPERAND_EXPOSURES = OPERAND_PROBE_MODES+('anchored',)
 SOURCE_LOOKUP_MODES = ('control', 'reminder', 'route', 'guided')
 SOURCE_LOOKUP_RESULTS = ('correct', 'wrong', 'other', 'not_reached', 'decision_changed', 'revised')
 SOURCE_LOOKUP_ORACLES = ('passed', 'failed', 'execution_failed', 'unavailable', 'unscored')
@@ -796,7 +797,7 @@ def operand_probe(value):
         fields.update(('witness_arm', 'witness_tool_budget'))
         controls += ('witness_pool_sha256',)
     if (not isinstance(value, dict) or set(value) != fields.union(controls)
-            or value['format'] != OPERAND_PROBE_FORMAT or value['mode'] not in OPERAND_PROBE_MODES
+            or value['format'] != OPERAND_PROBE_FORMAT or value['mode'] not in OPERAND_EXPOSURES
             or value['split'] not in ('validation', 'test')
             or any(not isinstance(value[key], str) or not re.fullmatch('[a-f0-9]{64}', value[key])
                    for key in controls)):
@@ -1026,7 +1027,8 @@ def _match_choices(rules, outputs, positions, ledger, schema, blocked, slot, loc
         if locations is None or ref in locations:
             choices.setdefault(field, set()).add(ref)
     return choices
-def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None, locations=None, match_audit=None):
+def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None, locations=None,
+             match_audit=None, origins=None):
     'Offer one unambiguous live operand per visible tool.'
     available = {}
     for call in ledger:
@@ -1050,6 +1052,7 @@ def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None
             continue
         spec = tools[target]
         schema = function_schema(spec['code'], spec['name'])
+        sources_by_slot = {} if origins is not None and target in priorities else None
         blocked = set()
         for table, provisional in tables:
             choices = {}
@@ -1060,7 +1063,7 @@ def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None
                     slot, locations, match_audit)
             if provisional and target in priorities:
                 from control.priority import choices as live_rules
-                rules = live_rules(priorities[target], outputs, schema, match_audit)
+                rules = live_rules(priorities[target], outputs, schema, match_audit, sources_by_slot)
                 choices = _match_choices(rules, outputs, positions, ledger, schema, blocked,
                     slot, locations, None)
             for version, path, field, *rivals in table.get(target, ()):
@@ -1099,6 +1102,10 @@ def operands(memory, tools, schemas, ledger, *, allow_proposals=False, slot=None
                 hint = dict(tool=tool['name'], argument=field, value={REFERENCE: dict(call_id=call_id, path=path)})
                 if provisional:
                     hint['status'] = 'proposed'
+                    if sources_by_slot is not None:
+                        for (arg, pointer, version), cause in sources_by_slot.items():
+                            if (arg, pointer) == (field, path) and ledger[positions[path, version]]['call_id'] == call_id:
+                                origins[tool['name']] = cause
                 hints.append(hint)
                 break
             blocked.update(choices)

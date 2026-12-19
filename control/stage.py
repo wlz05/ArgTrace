@@ -152,8 +152,8 @@ class Engine:
             if arm not in banks or any(dynamic.digest(bank) != self.witness_bank_hashes.get(name) for name, bank in banks.items()):
                 raise ValueError('Rebuilt witness banks differ from the last training publication')
             bank = banks[arm]
-            self.witness_deployment = bank, dict(bank_sha256=dynamic.digest(bank), support=support,
-                training=deepcopy(self.witness_totals))
+            receipt = dict(bank_sha256=dynamic.digest(bank), support=support, training=deepcopy(self.witness_totals))
+            self.witness_deployment = priority.read_bank(bank) if self.priority else bank, receipt
         return self.witness_deployment
     def deployed_teacher(self):
         # Eqs. (18)-(19): a changed execution basis starts from semantic adoption.
@@ -206,6 +206,8 @@ class Engine:
             context['operand_frontiers'] = {}
         if self.runtime.operand_probe is not None:
             context['operand_opportunities'] = {}
+            if self.priority and self.runtime.operand_probe['mode'] in ('deployed', 'anchored'):
+                context['priority_usage'] = dict(outside=0, unpaired=0, shown=0, matched=0)
         if self.operand_inference:
             train = context['split'] == 'train'
             # Keep every rollout and revisit of a base question in one exposure arm.
@@ -344,6 +346,7 @@ class Engine:
             return [deepcopy(by_version[row['version']]) for row in ranking if row['version'] in by_version]
         probe = context.get('search_probe')
         shifts, audit, guidance = {}, [], None
+        origins = {} if 'priority_usage' in context else None
         if self.priority and context['operand_policy']['show_proposals']:
             memory, _ = self.deployed_witness_memory()
             recalled = presentation(result['candidates'])
@@ -351,9 +354,9 @@ class Engine:
             names = Counter(row['name'] for row in recalled)
             recalled = [row for row in recalled if names[row['name']] == 1]
             guidance = evidence.operands(memory, registry['semantic'], recalled, context['calls'],
-                allow_proposals=True, match_audit=audit)
+                allow_proposals=True, match_audit=audit, origins=origins)
             mode = (self.runtime.operand_probe or {}).get('mode', 'deployed')
-            if self.options['fixed_alpha'] is None and mode == 'deployed' and not probe:
+            if self.options['fixed_alpha'] is None and mode in ('deployed', 'anchored') and not probe:
                 shifts = priority.teach(result, registry, self.alignment, self.encoder, view,
                     guidance, recalled, context['calls'])
         swap_pair = []
@@ -441,6 +444,9 @@ class Engine:
                     hints = []
                 elif operand_probe['mode'] == 'confirmed':
                     hints = [hint for hint in hints if hint.get('status') != 'proposed']
+                elif origins is not None:
+                    hints, output['priority_offer'] = priority.expose(hints, origins, output['schemas'],
+                        context, turn, operand_probe['mode'])
             output['operand_hints'] = hints
             self.source_lookup(context, output, registry['semantic'])
             if output['operand_hints']:

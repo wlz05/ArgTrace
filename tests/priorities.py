@@ -98,6 +98,32 @@ class PriorityTests(unittest.TestCase):
                                      (left, right, live))
                     checked += 1
         self.assertEqual(checked, 25312)
+    def test_frozen_decisions_and_outside_groups_match_enumeration(self):
+        menus = [menu for size in (2, 3) for menu in combinations('ABC', size)]
+        rows = [dict(zip(menu, flags)) for menu in menus
+                for flags in product(([], ['q'], ['r'], ['q', 'r']), repeat=len(menu))]
+        for i, left in enumerate(rows):
+            for right in rows[i:]:
+                history = [left, right]
+                model = priority.compile_menus(history)
+                frozen = priority.freeze(model)
+                for live in menus:
+                    values = {v: ord(v) for v in live}
+                    expected = oracle(history, live)
+                    winner, _ = priority.decide(frozen, values)
+                    self.assertEqual(winner, next(iter(expected)) if len(expected) == 1 else None)
+                    if winner is not None:
+                        local = [row for row in history if winner in row]
+                        self.assertEqual(priority.needs_outside(frozen, live, winner), len(oracle(local, live)) > 1)
+    def test_frozen_read_keeps_ties_unseen_versions_and_order_audits_separate(self):
+        model = priority.compile_menus([dict(A=[], B=['q', 'r']), dict(B=[], C=['q', 'r'])])
+        model['exact_orders'] = [evidence.canonical_hash(['A', 'B'])]
+        frozen = priority.freeze(model)
+        self.assertNotIn('menus', frozen)
+        for live in ('AB', 'BA', 'AC', 'ABC', 'CA', 'BC', 'AD', 'ACD'):
+            values = {v: ord(v) for v in live}
+            self.assertEqual(priority.decide(frozen, values), priority.decide(model, values))
+        self.assertEqual(priority.decide(frozen, dict(A=5, C=5)), (None, 'tied'))
     def test_each_singleton_identity_is_readable_by_an_unseen_pair(self):
         pairs = list(product('AB', 'CD'))
         signatures = set()

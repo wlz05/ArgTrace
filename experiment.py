@@ -23,7 +23,7 @@ from control.runtime import validate_config as validate_runtime
 from control.runtime import execution_context_fingerprint
 from control.runtime import verify_checkpoint
 from control.runtime import FORMAT as RUNTIME_FORMAT
-from control.evidence import (IDENTIFICATION_ARMS, OPERAND_PROBE_FORMAT, OPERAND_PROBE_MODES,
+from control.evidence import (IDENTIFICATION_ARMS, OPERAND_EXPOSURES, OPERAND_PROBE_FORMAT,
     SOURCE_LOOKUP_MODES, WITNESS_POLICIES, operand_probe, source_cases)
 from splits import audit, file_digest, rows
 from convert import prepared, validate_official_row, question_hash
@@ -614,7 +614,7 @@ def main():
     parser.add_argument('--search-probe', help='Prepared fixed-prefix study manifest')
     parser.add_argument('--search-cell', choices=search.CELLS)
     parser.add_argument('--search-adoption', help='Select the new checkpoint branch from a disjoint calibration receipt')
-    parser.add_argument('--operand-probe', choices=OPERAND_PROBE_MODES,
+    parser.add_argument('--operand-probe', choices=OPERAND_EXPOSURES,
         help='Replay a frozen operand checkpoint with the chosen hint exposure')
     parser.add_argument('--source-probe', help='Annotated source pairs for source replay or lookup evaluation')
     parser.add_argument('--source-choices', action='store_true', help='Capture a matched three-arm source decision panel')
@@ -683,6 +683,8 @@ def main():
         from control.stage import BINDING_MODES
         if variant not in BINDING_MODES:
             parser.error('--operand-probe requires an operand-memory checkpoint')
+        if args.operand_probe == 'anchored' and variant != 'priority':
+            parser.error('Anchored exposure requires a priority checkpoint')
     if args.source_probe:
         source_manifest = source_cases(read(relative(workspace, args.source_probe)))
         dataset = Path(frozen['config']['datasets'][args.split])

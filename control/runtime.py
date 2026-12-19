@@ -256,6 +256,8 @@ class Runtime:
             if probe_root is None or (config.get('contextual') or {}).get('variant') not in BINDING_MODES:
                 raise ValueError('Operand probes require an isolated operand-memory runtime')
             self.operand_probe = validate_probe(operand_probe)
+            if self.operand_probe['mode'] == 'anchored' and config['contextual']['variant'] != 'priority':
+                raise ValueError('Anchored exposure requires a priority checkpoint')
             study = 'identification' if self.operand_probe.get('witness_arm') in IDENTIFICATION_ARMS else 'witnesses'
             if 'witness_arm' in self.operand_probe and (config['contextual']['variant'] != study
                     or self.operand_probe['witness_tool_budget'] != config['contextual']['horizon_steps']-1):
@@ -479,6 +481,13 @@ class Runtime:
         if 'operand_counts' in context:
             selection = context['selection_cache'].get(context['assistant_turn'], {})
             context['operand_counts']['offered'] += len(selection.get('operand_hints', []))
+            if 'priority_offer' in selection:
+                offer, usage = selection['priority_offer'], context['priority_usage']
+                usage['outside'] += offer['outside']
+                usage['unpaired'] += offer['unpaired']
+                usage['shown'] += len(offer['shown'])
+                if offer['first'] is not None:
+                    usage.setdefault('first', offer['first'])
             if 'operand_frontier' in selection:
                 frontier = (context['assistant_turn'], selection['operand_frontier'])
                 if self.collect_source_traces and not context.get('source_revised'):
@@ -754,16 +763,22 @@ class Runtime:
                 if anchor is not None:
                     updates['source_anchor'] = anchor
             if success and record['bindings'] and 'operand_counts' in context:
-                from control.evidence import REFERENCE
+                from control.evidence import REFERENCE, _escape
                 counts = dict(context['operand_counts'])
                 selection = context['selection_cache'].get(context['assistant_turn']-1, {})
                 versions = {schema['name']: schema['tool_version'] for schema in selection.get('schemas', [])}
-                candidates = {(versions[hint['tool']], '/'+hint['argument'], ref['call_id'], ref['path'])
-                    for hint in selection.get('operand_hints', []) for ref in [hint['value'][REFERENCE]]}
-                counts['references'] += len(record['bindings'])
-                counts['matched_hints'] += sum((version, link['target_path'], link['source_call_id'], link['source_path'])
-                    in candidates for link in record['bindings'])
+                shown = selection.get('priority_offer', {}).get('shown', [])
+                candidates = {(versions[hint['tool']], '/'+_escape(hint['argument']), ref['call_id'], ref['path']):
+                    hint['tool'] in shown for hint in selection.get('operand_hints', []) for ref in [hint['value'][REFERENCE]]}
+                links = [(version, link['target_path'], link['source_call_id'], link['source_path'])
+                         for link in record['bindings']]
+                counts['references'] += len(links)
+                counts['matched_hints'] += sum(link in candidates for link in links)
                 updates['operand_counts'] = counts
+                if shown:
+                    usage = dict(context['priority_usage'])
+                    usage['matched'] += sum(candidates.get(link, False) for link in links)
+                    updates['priority_usage'] = usage
         if recorded is not None:
             audits = list(context['binding_audits'])
             audits[audit_id] = dict(recorded, executed=executed, success=success if executed else None, observation_recorded=True)
@@ -819,6 +834,8 @@ class Runtime:
         outcome['runtime_sha256'] = dynamic.digest(self.config)
         if 'operand_counts' in context:
             outcome['operand_usage'] = context['operand_counts']
+        if 'priority_usage' in context:
+            outcome['priority_usage'] = context['priority_usage']
         if 'operand_policy' in context:
             outcome['operand_policy'] = context['operand_policy']
         if self.operand_probe is not None:

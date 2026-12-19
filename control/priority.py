@@ -42,8 +42,52 @@ def first(model, live):
     live = set(live)
     ready = _advance(model['menus'], live, model['worlds'])
     return {version: ready[version] for version in sorted(live) if ready[version]}
+def freeze(model):
+    'Compile the singleton decision only. A partial order cannot recover all possible heads.'
+    if model is None:
+        return None
+    rows, worlds = model['menus'], model['worlds']
+    versions = sorted({v for row in rows for v in row})
+    bits = {v: 1 << i for i, v in enumerate(versions)}
+    def successors(groups, v):
+        # Protect v alone. Any other ready version can appear before it in some world.
+        ready = _advance(groups, {v}, worlds)
+        return sum(bits[u] for u, mask in ready.items() if u != v and not mask)
+    index = {}
+    for v in versions:
+        local = [row for row in rows if v in row]
+        compared = sum(bits[u] for u in {u for row in local for u in row})
+        full = successors(rows, v)
+        anchored = successors(local, v) if full and len(local) < len(rows) else full
+        index[v] = (bits[v], full, anchored, compared)
+    return dict(index=index, exact_orders=frozenset(model.get('exact_orders', ())))
+def read_bank(memory):
+    'Keep the signed training snapshot separate from the transient read index.'
+    return dict(memory, priorities={target: [(path, field, kind, freeze(model))
+        for path, field, kind, model in rules] for target, rules in memory['priorities'].items()})
+def _rivals(index, live, winner):
+    return sum(index[v][0] for v in live if v != winner)
+def _read(model, values):
+    index = model['index']
+    if not values or any(v not in index for v in values):
+        return None, 'ambiguous'
+    winner = next(iter(values))
+    for v in values:
+        if index[v][1] & index[winner][0]:
+            winner = v
+    rivals = _rivals(index, values, winner)
+    _, full, _, compared = index[winner]
+    if rivals & ~full:
+        return None, 'ambiguous'
+    if list(values.values()).count(values[winner]) != 1:
+        return None, 'tied'
+    if evidence.canonical_hash(list(values)) in model['exact_orders']:
+        return winner, 'exact'
+    return winner, 'unpaired' if rivals & ~compared else 'transfer'
 def decide(model, values):
     'Distinguish exact repetition from choices requiring a different comparison set.'
+    if model is not None and 'index' in model:
+        return _read(model, values)
     possible = first(model, values)
     if not possible:
         return None, 'conflict'
@@ -76,6 +120,9 @@ def fold(rows):
     return list(merged.values()), sorted(exact)
 def needs_outside(model, live, winner):
     'Test a certified winner using only comparisons that actually included it.'
+    if 'index' in model:
+        index = model['index']
+        return bool(_rivals(index, live, winner) & ~index[winner][2])
     local = [row for row in model['menus'] if winner in row]
     if len(local) == len(model['menus']):
         return False
@@ -110,7 +157,7 @@ def fit(memory, pool, limit):
         rules.setdefault(target, []).append([path, field, kind, model])
     return {'priority': dict(memory, priorities=rules)}, dict(retained_groups=sum(retained.values()),
         folded_groups=folded, over_capacity=skipped, conflicting_scopes=conflicts, eligible_groups={'priority': eligible})
-def choices(rules, outputs, schema, audit):
+def choices(rules, outputs, schema, audit, origins=None):
     for path, field, kind, model in rules:
         if field not in schema['required']:
             continue
@@ -118,9 +165,29 @@ def choices(rules, outputs, schema, audit):
         if len(values) < 2:
             continue
         winner, reason = decide(model, values)
+        if winner is not None and origins is not None:
+            origins[field, path, winner] = (model, tuple(values), winner, reason)
         if audit is not None:
             audit.append(reason)
         yield [path, field, kind, list(values), winner, reason]
+def expose(hints, origins, schemas, context, turn, mode):
+    'Intervene only on resolved references after retrieval and slot arbitration.'
+    outside = []
+    unpaired = 0
+    for hint in hints:
+        if hint.get('status') != 'proposed':
+            continue
+        model, live, winner, reason = origins[hint['tool']]
+        if needs_outside(model, live, winner):
+            outside.append(hint['tool'])
+            unpaired += int(reason == 'unpaired')
+    point = None
+    if outside and 'first' not in context['priority_usage']:
+        point = dict(turn=turn, prefix_sha256=evidence.canonical_hash([context['history'], context['calls']]),
+            candidates_sha256=evidence.canonical_hash(schemas), hints_sha256=evidence.canonical_hash([hints, outside]))
+    shown = outside if mode == 'deployed' else []
+    visible = hints if shown else [hint for hint in hints if hint['tool'] not in outside]
+    return visible, dict(outside=len(outside), unpaired=unpaired, shown=shown, first=point)
 def correction(semantic, contributions, affinity, shrinkage):
     'Project zero onto the interval of corrections under all single deletions.'
     if affinity <= 0 or len(contributions) < 2:
