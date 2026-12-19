@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
+# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
 
 'Validate observed official-worker continuation outcomes, never estimates.'
 from control.pairing import snapshot_hash

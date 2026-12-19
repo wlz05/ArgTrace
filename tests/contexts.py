@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
+# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
 
 'Visible contexts preserve soft uncertainty and explicit hard conflicts.'
 import unittest

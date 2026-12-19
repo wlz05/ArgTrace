@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
+# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
 
 'Separate policy, tool-bank and ordering changes in an executed factorial.'
 import argparse

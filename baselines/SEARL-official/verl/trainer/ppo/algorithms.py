@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
+# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
 
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Copyright 2022 The HuggingFace Team. All rights reserved.

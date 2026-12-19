@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
+# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
 
 # Copyright (c) 2012 Tim Henderson and Stephen Johnson.
 # Copyright (c) 2015 Gustavo Sousa.

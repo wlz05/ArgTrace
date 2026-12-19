@@ -1,4 +1,4 @@
-# ArgTrace: What Must Agents Remember for Stable Argument Binding Across Tool Calls?
+# ArgTrace: When Ambiguous Tool Calls Reveal a Unique Argument Source
 
 **ArgTrace** identifies which earlier tool result can supply a later argument. Successful traces can remain ambiguous even when they recur. ArgTrace records which sources each question rules out. It suggests a source only when the same candidate survives alone after removing any one question and its value is distinguishable in the current execution.
 
