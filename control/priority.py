@@ -52,13 +52,36 @@ def decide(model, values):
     winner, = possible
     if list(values.values()).count(values[winner]) != 1:
         return None, 'tied'
+    if 'exact_orders' in model and evidence.canonical_hash(list(values)) in model['exact_orders']:
+        return winner, 'exact'
     compared = set()
     for row in model['menus']:
         if winner in row:
             compared.update(row)
-            if list(row) == list(values) and all(mask == 0 for v, mask in row.items() if v != winner):
+            if ('exact_orders' not in model and list(row) == list(values)
+                    and all(mask == 0 for v, mask in row.items() if v != winner)):
                 return winner, 'exact'
     return winner, 'transfer' if compared.issuperset(values) else 'unpaired'
+def fold(rows):
+    'Intersect first-choice constraints by set, keeping ordered matches separate for attribution.'
+    merged, exact = {}, set()
+    for row in rows:
+        key = tuple(sorted(row))
+        if key not in merged:
+            merged[key] = {v: [] for v in key}
+        if sum(not ids for ids in row.values()) == 1 and all(len(ids) != 1 for ids in row.values()):
+            exact.add(evidence.canonical_hash(list(row)))
+        for v, ids in row.items():
+            merged[key][v] = sorted(set(merged[key][v]).union(ids))[:2]
+    return list(merged.values()), sorted(exact)
+def needs_outside(model, live, winner):
+    'Test a certified winner using only comparisons that actually included it.'
+    local = [row for row in model['menus'] if winner in row]
+    if len(local) == len(model['menus']):
+        return False
+    # Removed constraints cannot eliminate the old winner. Keep common deletion bits.
+    possible = first(dict(menus=local, worlds=model['worlds']), live)
+    return any(v != winner for v in possible)
 def fit(memory, pool, limit):
     'Keep whole comparison scopes so a budget cut cannot hide a contradiction.'
     evidence.validate_match_pool(pool, identification=True)
@@ -71,18 +94,22 @@ def fit(memory, pool, limit):
         if any(row['excluded']):
             scopes[target, path, field, kind].append(dict(zip(versions, row['excluded'], strict=True)))
     retained, rules = Counter(), {}
-    skipped = conflicts = eligible = 0
-    for (target, path, field, kind), rows in sorted(scopes.items()):
+    skipped = conflicts = eligible = folded = 0
+    for (target, path, field, kind), observations in sorted(scopes.items()):
+        rows, exact = fold(observations)
+        folded += len(observations)-len(rows)
         if retained[target]+len(rows) > limit:
             skipped += len(rows)
             continue
         retained[target] += len(rows)
         model = compile_menus(rows)
+        if model is not None:
+            model['exact_orders'] = exact
         conflicts += int(model is None)
         eligible += int(model is not None)
         rules.setdefault(target, []).append([path, field, kind, model])
     return {'priority': dict(memory, priorities=rules)}, dict(retained_groups=sum(retained.values()),
-        over_capacity=skipped, conflicting_scopes=conflicts, eligible_groups={'priority': eligible})
+        folded_groups=folded, over_capacity=skipped, conflicting_scopes=conflicts, eligible_groups={'priority': eligible})
 def choices(rules, outputs, schema, audit):
     for path, field, kind, model in rules:
         if field not in schema['required']:

@@ -3,6 +3,7 @@
 
 'Check changed-menu identification against an independent permutation oracle.'
 from itertools import combinations, permutations, product
+import json
 import unittest
 from control import evidence, priority
 def oracle(rows, live):
@@ -23,6 +24,52 @@ def oracle(rows, live):
             return {}
     return possible
 class PriorityTests(unittest.TestCase):
+    def test_order_folding_preserves_deletions_and_exact_audit(self):
+        a, b, target, q, r = [ch*64 for ch in 'abcde']
+        pool = {}
+        memory = evidence.new_operands(contrast=True)
+        for versions, base, mask in [([b, a], q, 2), ([a, b], q, 1), ([b, a], r, 2)]:
+            family = [target, '/price', 'x', 'int', versions]
+            evidence.record_exclusions(pool, evidence.canonical_hash(family), family, base, mask)
+            banks, stats = priority.fit(memory, pool, 1)
+            stored = banks['priority']['priorities'][target][0][-1]
+            model = json.loads(json.dumps(stored, sort_keys=True))
+            if base == q:
+                self.assertEqual(priority.decide(model, {b: 1, a: 2}), (None, 'ambiguous'))
+        self.assertEqual((stats['folded_groups'], stats['retained_groups']), (1, 1))
+        self.assertEqual(priority.decide(model, {a: 1, b: 2}), (a, 'transfer'))
+        self.assertEqual(priority.decide(model, {b: 1, a: 2}), (a, 'exact'))
+        self.assertFalse(priority.needs_outside(model, [a, b], a))
+        rows, exact = priority.fold([dict(A=[], B=['q']), dict(B=['r'], A=[])])
+        self.assertFalse(exact)
+        self.assertEqual(rows, [dict(A=[], B=['q', 'r'])])
+        bad, _ = priority.fold([dict(A=[], B=['q']), dict(B=[], A=['r'])])
+        self.assertIsNone(priority.compile_menus(bad))
+    def test_outside_evidence_can_be_necessary_even_with_a_shared_group(self):
+        # A and D co-occur, but the first comparison permits B ahead of both.
+        both = ['q', 'r']
+        rows = [dict(A=[], B=[], D=both), dict(A=[], C=both), dict(C=[], B=both)]
+        model = priority.compile_menus(rows)
+        self.assertEqual(priority.decide(model, dict(A=1, D=2)), ('A', 'transfer'))
+        self.assertTrue(priority.needs_outside(model, 'AD', 'A'))
+        self.assertFalse(priority.needs_outside(model, 'AC', 'A'))
+        self.assertEqual(set(oracle(rows[:2], 'AD')), {'A', 'D'})
+    def test_width_three_single_exclusions_readable_by_an_unseen_pair(self):
+        keys = list(product('AB', combinations('CDE', 2)))
+        for ids in product('pq', repeat=len(keys)):
+            prefix = [{u: [q], x: [], y: []} for (u, (x, y)), q in zip(keys, ids)]
+            for (u, group), actual in zip(keys, ids):
+                suffix = []
+                for pair in (group, 'UV'):
+                    for v in pair:
+                        for base in 'pq':
+                            suffix.append({w: [base] if w == v else [] for w in (*pair, 'T')})
+                for trial in 'pq':
+                    rows = prefix+suffix+[{u: [trial], 'U': [], 'V': []}]
+                    self.assertTrue(all(len(row) == 3 and sum(map(bool, row.values())) == 1 for row in rows))
+                    folded, _ = priority.fold(rows)
+                    possible = priority.first(priority.compile_menus(folded), [u, 'T'])
+                    self.assertEqual(set(possible), {u, 'T'} if trial == actual else {'T'})
     def test_projected_correction_matches_refitting_after_each_deletion(self):
         for readings in product([(1, 1), (1, -1), (.5, .2), (0, 0)], repeat=4):
             for semantic in [-.7, 0, .3]:
