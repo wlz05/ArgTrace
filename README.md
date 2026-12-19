@@ -77,6 +77,8 @@ Prepare `assets/deployment/datasets.json` with format `searl_dataset_manifest_v1
 
 Use `author_preprocessed` for a single unmodified Parquet file per role. For `adapted_upstream`, specify the ability, `arpo` reward route and explicit JSON pointers for the question and answer. Keep answer fields out of the visible prompt, context and identifiers. Set `dataset_provenance` to the selected mode.
 
+To check row quality before conversion, add `--inspect-fields` to the inspection command followed by the question and answer JSON pointers. The report lists one-based row numbers for repeated questions, differing answer sets and invalid fields. The command returns a nonzero status for these issues or empty input.
+
 ```bash
 python assets.py --root assets --assets datasets evaluation retriever judge --mirror --run
 python convert.py --inspect-source assets/data/toolstar_rl10k/grpo_mix_train.parquet --input-format parquet

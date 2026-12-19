@@ -429,6 +429,39 @@ class DatasetPrepareTests(unittest.TestCase):
         self.assertEqual([row["question"] for row in rows["train"]], ["Z?", "A?"])
         self.assertFalse(report["training_inputs_present"])
         self.assertNotIn("test", report["counts"])
+    def test_mapped_inspection_preserves_rows_and_hides_values(self):
+        rows = [dict(q="private prompt", a=["x", "y"]), dict(q=" Private   prompt ", a=["y", "x"]),
+                dict(q="PRIVATE prompt", a="private target"), dict(q=" ", a=" "), dict(q="new")]
+        source = self.source("train", "train", rows=rows)
+        path = self.root / source["path"]
+        report = datasets.inspect_source(path, "jsonl", fields=("/q", "/a"))
+        self.assertEqual(report, dict(rows=5, unique_questions=2, duplicate_groups=[[1, 2, 3]],
+            differing_answer_groups=[[1, 2, 3]], invalid_question_rows=[4], invalid_answer_rows=[4, 5],
+            passed=False))
+        self.assertEqual(datasets.file_hash(path), source["sha256"])
+        self.assertNotIn("private", json.dumps(report))
+        self.assertFalse(self.output.exists())
+    def test_mapped_inspection_distinguishes_repeated_questions_from_differing_answers(self):
+        data = [dict(q="Q", a=["A", "B"]), dict(q=" q ", a=["B", "A"])]
+        result = datasets.inspect_records(iter(data), "/q", "/a")
+        self.assertEqual(result["duplicate_groups"], [[1, 2]])
+        self.assertEqual(result["differing_answer_groups"], [])
+        self.assertFalse(result["passed"])
+        self.assertFalse(datasets.inspect_records([], "/q", "/a")["passed"])
+        self.assertTrue(datasets.inspect_records(data[:1], "/q", "/a")["passed"])
+        for pair in (("/q", "/q/a"), ("/q~2", "/a"), ("/q", "/q")):
+            with self.assertRaises(ValueError):
+                datasets.inspect_records(data, *pair)
+    def test_mapped_inspection_cli_reports_all_rows_before_failing(self):
+        source = self.source("train", "train", rows=[dict(q="Q", a=" "), dict(q="Q", a="A")])
+        args = ["--inspect-source", str(self.root / source["path"]), "--input-format", "jsonl",
+                "--inspect-fields", "/q", "/a"]
+        with patch("builtins.print") as output, self.assertRaises(SystemExit) as exit_status:
+            datasets.main(args)
+        self.assertEqual(exit_status.exception.code, 1)
+        report = json.loads(output.call_args.args[0])
+        self.assertEqual(report["invalid_answer_rows"], [1])
+        self.assertEqual(report["duplicate_groups"], [[1, 2]])
     def test_inspect_source_prints_shapes_not_answers(self):
         source = self.source("train", "train", question="secret_question", answer="secret_answer")
         report = datasets.inspect_source(self.root / source["path"], "jsonl")

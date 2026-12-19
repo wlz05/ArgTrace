@@ -144,10 +144,49 @@ def read_rows(path: Path, source_format: str):
             yield from batch.to_pylist()
     else:
         raise ValueError("Unknown source format")
-def inspect_source(path: Path, source_format: str) -> dict:
+def inspect_records(rows, question_field, answer_field):
+    'Report one-based row positions without exposing source text.'
+    separate_fields(answer_field, question_field)
+    if any(re.search(r"~(?![01])", field) for field in (question_field, answer_field)):
+        raise ValueError("Malformed JSON pointer escape")
+    positions, references = {}, {}
+    invalid_questions, invalid_answers = [], []
+    count = 0
+    for count, row in enumerate(rows, 1):
+        try:
+            key = question_hash(pointer(row, question_field))
+        except ValueError:
+            invalid_questions.append(count)
+            key = None
+        else:
+            positions.setdefault(key, []).append(count)
+        try:
+            answers = _answers(pointer(row, answer_field))
+        except ValueError:
+            invalid_answers.append(count)
+            continue
+        if key is not None:
+            values = sorted({answer.strip() for answer in answers})
+            digest = sha256(json.dumps(values, ensure_ascii=True).encode("ascii")).digest()
+            references.setdefault(key, set()).add(digest)
+    repeats = [indices for indices in positions.values() if len(indices) > 1]
+    differences = [positions[key] for key, values in references.items() if len(values) > 1]
+    return dict(rows=count, unique_questions=len(positions), duplicate_groups=repeats,
+                differing_answer_groups=differences, invalid_question_rows=invalid_questions,
+                invalid_answer_rows=invalid_answers,
+                passed=bool(count) and not (repeats or invalid_questions or invalid_answers))
+
+def inspect_source(path: Path, source_format: str, *, fields=None) -> dict:
     'List field shapes and identities without printing question/answer text.'
     path = path.resolve()
     digest = file_hash(path)
+    if fields is not None:
+        if not isinstance(fields, (tuple, list)) or len(fields) != 2:
+            raise ValueError("Provide both question and answer pointers")
+        report = inspect_records(read_rows(path, source_format), *fields)
+        if file_hash(path) != digest:
+            raise ValueError("Source changed during inspection")
+        return report
     shapes, count = [], 0
     def shape(value, depth=0):
         if depth > 6:
@@ -458,18 +497,24 @@ def main(argv=None):
     choice.add_argument("--manifest", type=Path)
     choice.add_argument("--inspect-source", type=Path)
     parser.add_argument("--input-format", choices=("json", "jsonl", "parquet"))
+    parser.add_argument("--inspect-fields", nargs=2, metavar=("QUESTION", "ANSWER"),
+                        help="Check explicit JSON pointers and report affected row numbers")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args(argv)
     if args.inspect_source:
         if args.output or args.run or args.input_format is None:
             parser.error("--inspect-source requires --input-format and refuses --run/--output")
-        report = inspect_source(args.inspect_source, args.input_format)
+        report = inspect_source(args.inspect_source, args.input_format, fields=args.inspect_fields)
     else:
+        if args.inspect_fields is not None:
+            parser.error("--inspect-fields requires --inspect-source")
         if args.input_format is not None:
             parser.error("Input formats belong to each source entry in --manifest mode")
         report = prepare(args.manifest, args.output, run=args.run)
     print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+    if args.inspect_fields is not None and not report["passed"]:
+        raise SystemExit(1)
 if __name__ == "__main__":
     main()
 
