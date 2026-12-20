@@ -52,7 +52,7 @@ def observe(memory, events, *, base_id, actor, split='train'):
         dimension = len(records[0]['features'])
         if any(len(row['features']) != dimension for row in records):
             raise ValueError('Context dimension changed within a question')
-        # Each question contributes unit mass; repeated contexts are retained as a mixture.
+        # Share unit weight across contexts for each question.
         entry = dict(base_id=base_id, actor=actor, clock=clock, samples=records,
                      feedback=sum(row['feedback'] for row in records)/len(records), aggregation='uniform_context_mixture')
         edge['events'].append(entry)

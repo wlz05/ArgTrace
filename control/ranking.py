@@ -165,7 +165,7 @@ def describe(registry: dict, encoder, alignment: dict, *, query: str,
     encoder_id = getattr(encoder, "encoder_id", None)
     if not isinstance(encoder_id, str) or not encoder_id.strip():
         raise ValueError("Retrieval needs an immutable encoder identity")
-    # Missing config preserves the dense legacy view, not whatever happens to be inside an.
+    # Default to the legacy dense view.
     structure_policy = structure_policy_spec(structure_policy)
     validate_alignment(alignment, encoder_id=encoder_id, structure_policy=structure_policy,
                        reuse_boundary_mode=reuse_boundary_mode)

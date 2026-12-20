@@ -43,7 +43,7 @@ def observed_state(messages: list[dict], nodes: dict[str, dict]) -> dict:
     users = [i for i, m in enumerate(messages) if m.get("role") == "user"]
     epoch = users[-1] if users else 0
     query = str(messages[epoch].get("content") or "") if users else ""
-    # Any later user message is a conservative new epoch, even if a change keyword is not.
+    # Start a new epoch on each user message.
     changed = len(users) > 1
     systems = [m for m in messages[:1] if m.get("role") == "system"]
     facts = guard.initial([*systems, *([messages[epoch]] if users else [])])
@@ -130,7 +130,7 @@ def edge_evidence(model: dict, source: str, target: str, nodes: dict[str, dict])
         n = len(by_query)
         if n < 3 or kind == "family" and len(domains) < 2:
             continue
-        # Each independent training query has total weight ONE; retries, modes and teacher policies do.
+        # Give each independent query unit weight across retries and modes.
         positive = sum(sum(values) / len(values) for values in by_query.values())
         posterior = (positive + 1) / (n + 2)
         reliability = n / (n + 3) * (1.0 if kind == "exact" else 0.5)
@@ -181,7 +181,7 @@ def routes(state: dict, tools: list[dict], extra_cost: float = 0.5) -> tuple[lis
     selector = selectors[0]
     facts = frozenset(state["facts"])
     if nodes[selector]["produces"] in facts:
-        # The final tool already returned a goal witness. Leave the answer generation turn alone.
+        # Keep the answer turn after the final tool confirms the goal.
         return [], {"reason": "goal_type_already_observed"}
     blocked = state["last_call"] if state["errors"] else ""
     base = guard.route(set(facts), set(nodes[selector]["requires"]), tools, blocked or selector, 6)
@@ -261,7 +261,7 @@ def _rank_paths(paths: list[list[str]], state: dict, nodes: dict[str, dict], mod
         candidates.append({"path": path, "score": sum(values)/len(values), "cost": price, "views": evidence})
     return candidates
 def _experimental_intervene(messages: list[dict], tools: list[dict], model: dict, policy: str, experiment: str) -> tuple[list[dict], list[dict], dict]:
-    # Match serve.py's original ArgTrace full/noaudit, planning enabled, no memory. A cost-only.
+    # Match the original planning settings with memory disabled.
     base_messages, base_tools, base_event = guard.intervene(
         messages, tools, False, "full", True, None, 0.0, "exact")
     event = {"action": "state_experiment", "experiment": experiment, "policy": policy,
@@ -310,7 +310,7 @@ def _experimental_intervene(messages: list[dict], tools: list[dict], model: dict
                      fallback=False, reason="cost_only_prompt" if experiment == "prompt_only" else "ranked_route_prompt")
         return revised, available, event
     except Exception as error:
-        # A failed experimental controller must not silently change its reference. Keep failures.
+        # Preserve controller failures and the original reference.
         event.update(reason="controller_error", controller_error={"type": type(error).__name__, "message": str(error)[:160]})
         return base_messages, base_tools, event
 def intervene(messages: list[dict], tools: list[dict], model: dict, policy: str = "learned", *, experiment: str = "legacy") -> tuple[list[dict], list[dict], dict]:
@@ -323,7 +323,7 @@ def intervene(messages: list[dict], tools: list[dict], model: dict, policy: str 
         return _experimental_intervene(messages, tools, model, policy, experiment)
     nodes = catalog(tools)
     state = observed_state(messages, nodes)
-    # Preserve the established LL/GL repair; never replace verified input repair with an empirical.
+    # Keep verified input repairs ahead of empirical alternatives.
     issue, _, _ = guard.pressure(messages)
     if issue:
         revised, available, recovery = guard.intervene(messages, tools, False, "full", False)
@@ -335,7 +335,7 @@ def intervene(messages: list[dict], tools: list[dict], model: dict, policy: str 
         return revised, available, {"action": "state_abstain", "policy": policy,
                                     "state": state, "search": search, "recovery": recovery}
     candidates = _rank_paths(paths, state, nodes, model, policy)
-    # Default abstention retains the cost-only route unless a bounded-cost alternative clears a.
+    # Keep the cost-only route when the controller abstains.
     base = candidates[0]
     best = max(candidates, key=lambda c: (c["score"], -c["cost"], -len(c["path"])))
     chosen = best if best["score"] > base["score"] + 0.02 else base

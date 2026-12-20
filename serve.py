@@ -229,7 +229,7 @@ def main() -> None:
         selected_levels, selected_memory, selected_backoff = args.levels, memory, args.memory_backoff
         gate_event = None
         if gate is not None:
-            # Recomputing from the FIRST user message makes this policy sticky through tool replies and.
+            # Use the first user message throughout the tool sequence.
             gate_event = decide(gate, initial_user(original))
             selected_levels, selected_memory, selected_backoff = settings(gate_event["arm"], memory)
             with lock:

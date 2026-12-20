@@ -276,7 +276,7 @@ def collect_operands(window, candidates, base):
         if any(base != prior_base and value != prior_value for prior_base, prior_value in seen):
             window[link] = None
         elif len(seen) < 2:
-            # Two unmatched witnesses share a base or a value and cover future comparisons.
+            # Keep unmatched witnesses with a shared base or value.
             window.pop(link, None)
             window[link] = (*seen, (base, value))
 def collect_contrasts(window, candidates, base):
@@ -396,7 +396,7 @@ ORDER_SUPPORT_GRID = (1, 2, 4, 8)
 WITNESS_FAMILY_LIMIT = 2048
 WITNESS_QUESTION_LIMIT = 64
 def _reserve(table, key, limit, parallel=None):
-    # Stable keys prevent evicted questions from returning with incomplete evidence.
+    # Keep evicted questions from returning with partial evidence.
     if key not in table and len(table) >= limit:
         last = max(table)
         if key >= last:
@@ -592,7 +592,7 @@ def fit_match_banks(memory, pool, limit):
         else:
             reason = 'complementary'
         counts[reason] += 1
-        # A unique intersection also wins a frequency vote. Conflicts separate the two rules.
+        # Use conflicts to distinguish intersections from frequency votes.
         votes = [sum(bool(mask & (1 << i)) for mask, _ in readings) for i in range(len(versions))]
         peak = max(votes)
         frequency = 1 << votes.index(peak) if peak >= ORDER_MINIMUM and votes.count(peak) == 1 else 0
@@ -688,7 +688,7 @@ def validate_witness_pool(pool):
                         or codes != sorted(set(codes)) or {family[3+code%2] for code in codes} != set(questions[base])-{''}):
                     raise ValueError('Ordered witness disagrees with its recorded source')
 def order_predictions(codes):
-    # Each rule maps the earlier producer (left or right) to the consumed producer.
+    # Map the earlier producer to the consumed producer.
     rules = ((0, 0), (1, 1), (0, 1), (1, 0))
     survivors = [rule for rule in rules if all(rule[code//2] == code%2 for code in codes)]
     def consensus(plausible):
@@ -696,7 +696,7 @@ def order_predictions(codes):
             for votes in ({rule[i] for rule in plausible} for i in range(2))]
     return consensus([rule for rule in survivors if rule[0] == rule[1]]), consensus(survivors)
 def conditional_order_banks(memory, pool, rules, minimums, *, share_agreement=False):
-    # Keep the same published families while varying independent support per order.
+    # Vary independent support for each order within fixed families.
     banks = {minimum: dict(memory, role_rules={}) for minimum in minimums}
     for target, rows in rules.items():
         for left, path, slot, right, _, _ in rows:
@@ -705,7 +705,7 @@ def conditional_order_banks(memory, pool, rules, minimums, *, share_agreement=Fa
             cells = [{source: sum(2*order+source in codes for codes in observations) for source in range(2)}
                 for order in range(2)]
             supported = [tuple(source for source, count in cell.items() if count) for cell in cells]
-            # Both orders must support the same source before sharing independent questions.
+            # Require both orders to support the same source before pooling.
             share = share_agreement and len(supported[0]) == 1 and supported[0] == supported[1]
             for minimum, bank in banks.items():
                 if share and len(observations) >= minimum:
@@ -968,7 +968,7 @@ def source_anchor(case, call, ledger, registry, hints, *, frontier, choice_state
     prepared = {}
     try:
         for arm in SOURCE_ARMS:
-            # Resolve only the edited slot; leave every other resolved argument literal.
+            # Resolve only the edited slot.
             bound, _ = resolve_arguments({field: {REFERENCE: refs[arm]}}, [sources[arm]])
             prepared[arm] = {**deepcopy(untouched), **bound}
             validate_arguments(spec['code'], spec['name'], prepared[arm])

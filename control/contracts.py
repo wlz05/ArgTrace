@@ -396,7 +396,7 @@ def check_call(messages: list[dict], tools: list[dict], tool_name: str,
                     provenance_error = "unverified_contract"
         except (ValueError, TypeError, KeyError):
             provenance_error = "unverified_contract"
-        # Current deterministic evidence is authoritative; an extractor cannot erase another current.
+        # Preserve current deterministic evidence during extraction.
     conflicts, uncertain = [], []
     try:
         values = strict_json(arguments) if isinstance(arguments, str) else arguments

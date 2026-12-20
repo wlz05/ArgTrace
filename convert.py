@@ -72,13 +72,18 @@ def check_role(row, expected):
         raise ValueError("Expected an annotated input row")
     aliases = {"val": "validation", "valid": "validation", "dev": "validation",
                "training": "train", "testing": "test"}
-    for data in (row, row.get("extra_info")):
+    if expected not in SPLITS:
+        raise ValueError("Unknown source partition")
+    def field_name(key):
+        return re.sub(r"[ _-]", "", str(key).strip().casefold())
+    nested = [value for key, value in row.items() if field_name(key) == "extrainfo"]
+    for data in (row, *nested):
         if not isinstance(data, dict):
             continue
-        for key in ("split", "source_split", "partition"):
-            if key not in data:
+        for key, value in data.items():
+            if field_name(key) not in ("split", "sourcesplit", "officialsplit", "partition", "subset"):
                 continue
-            tag = str(data[key]).strip().casefold()
+            tag = str(value).strip().casefold()
             if aliases.get(tag, tag) != expected:
                 raise ValueError("Source row partition disagrees with the declared split")
     return row
@@ -90,6 +95,12 @@ def separate_fields(reference, *visible):
             raise ValueError("Field mappings must use JSON pointers")
         if field == reference or field.startswith(reference + "/") or reference.startswith(field + "/"):
             raise ValueError("Visible fields and answer fields must be disjoint")
+def separate_targets(source):
+    mapping = source["mapping"]
+    fields = [path for key, path in mapping.items() if key != "answer"]
+    if "grouping" in source:
+        fields.extend(grouping(source["grouping"])["fields"].values())
+    separate_fields(mapping["answer"], *fields)
 def pointer(row, path: str):
     'Read an explicit RFC 6901-style JSON pointer; no guessed field names.'
     if not isinstance(path, str) or not path.startswith("/"):
@@ -257,7 +268,7 @@ def read_manifest(path: Path) -> dict:
                 raise ValueError("Adapted input requires explicit question and answer mappings")
             if not all(isinstance(value, str) and value.startswith("/") for value in mapping.values()):
                 raise ValueError("Mappings must be JSON pointers")
-            separate_fields(mapping["answer"], mapping["question"], mapping.get("id"))
+            separate_targets(source)
             if source.get("data_source") != "arpo" or not isinstance(source.get("ability"), str) or not source["ability"].strip():
                 raise ValueError("Adapted mode requires explicit arpo reward route and ability")
             if 'grouping' in source:
@@ -313,6 +324,10 @@ def validate_official_row(row: dict) -> str:
         raise ValueError("Expected tool_call_count must be a nonnegative integer")
     return question
 def adapt_row(row: dict, source: dict, row_number: int, split_index: int) -> dict:
+    if source["source_split"] != source["split"]:
+        raise ValueError("Source split reassignment is forbidden")
+    check_role(row, source["split"])
+    separate_targets(source)
     mapping = source["mapping"]
     question = pointer(row, mapping["question"])
     normalized_question(question)
@@ -350,8 +365,8 @@ def build_plan(manifest_path: Path) -> tuple[dict, dict, dict]:
         statistics = coverage.setdefault(split, dict(grouped_rows=0, ungrouped_rows=0))
         seen = 0
         for row_number, raw in enumerate(read_rows(path, source["format"]), 1):
-            check_role(raw, split)
-            row = raw if manifest["mode"] == "author_preprocessed" else adapt_row(raw, source, row_number, len(target))
+            row = check_role(raw, split) if manifest["mode"] == "author_preprocessed" else adapt_row(
+                raw, source, row_number, len(target))
             if manifest['mode'] == 'adapted_upstream':
                 source_key = (source['name'], row['extra_info']['source_id'])
                 if source_key in source_ids:
@@ -440,7 +455,7 @@ def prepared(paths, *, mode=None, counts=None):
         name = record['path']
         declared = PureWindowsPath(name) if PureWindowsPath(name).drive else Path(name)
         if name.startswith('/') or declared.is_absolute():
-            # Older audits stored absolute paths; content and split identity remain binding.
+            # Compare legacy audits by content and partition identity.
             matches = declared.name == path.name
         else:
             matches = relative(path.parent, name).resolve() == path

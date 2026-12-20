@@ -240,7 +240,7 @@ class VerifiedSandboxFusion:
                     "error": "" if success else (stderr or "Isolated execution failed")[:2000],
                     "isolation_receipt_sha256": self.receipt_sha256}
         except Exception as error:
-            # Never expose transport details or mislabel executor failure as model error.
+            # Separate executor failures from model errors.
             raise SandboxInfrastructureError("Sandbox transport or response validation failed") from None
     def run_function(self, source, name, inputs, timeout=15.0):
         validate_arguments(source, name, inputs)

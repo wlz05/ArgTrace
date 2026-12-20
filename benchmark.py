@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
-# Reserve native evaluation hooks without executing generated code on the host.
+# Keep native evaluation hooks separate from host execution.
 from __future__ import annotations
 from abc import ABC, abstractmethod
 import argparse

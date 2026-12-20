@@ -32,7 +32,7 @@ def metrics(rewards, groups, advantages, loss_masks, *, tolerance=1e-8, answer_c
             'signal/active_advantage_tokens': active,
             'signal/active_advantage_fraction': active/tokens if tokens else 0.,
             'signal/fully_masked_trajectories': empty}
-    # Shaped reward variation can be cost/format/KL variation, not better answers.
+    # Cost, format and KL can change reward without improving answers.
     if answer_correctness is not None:
         if len(answer_correctness) != len(groups):
             raise ValueError('Answer correctness must align with actual batch groups')

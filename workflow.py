@@ -298,7 +298,7 @@ def collect(args, manifest, split):
                 wait_server(process, args, expected)
                 for mode, index in pending:
                     folder = root / split / arm / mode / f"q{index}"
-                    # Preserve, never overwrite, an interrupted result whose complete result+trace association was.
+                    # Preserve interrupted results with incomplete trace links.
                     if folder.exists():
                         preserved = root / "interrupted" / f"{split}_{arm}_{mode}_q{index}_{uuid.uuid4().hex}"
                         if not folder.resolve().is_relative_to(root):
@@ -427,7 +427,7 @@ def summarize(root, manifest, split):
               "controller_sha256": digest(root / 'controller.json'), "records": rows,
               "warning": "Tool cost excludes model cost; tokens and wall time reported separately. Small grouped sample, no significance/safety guarantee."}
     if split == "validation":
-        # Fixed dual-view is also a control: learned gating must add something beyond the new state.
+        # Compare learned gating against the fixed dual view.
         promoted = all(paired[a]["loss"] == 0 for a in ("filter", best, "dual_fixed")) and (
             paired[best]["gain"] > 0 or paired[best]["mean_cost_delta"] < -1e-6) and (
             paired["dual_fixed"]["gain"] > 0 or paired["dual_fixed"]["mean_cost_delta"] < -1e-6)

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
-# Prepare explicit grouped splits without guessing fields or borrowing test data.
+# Keep related tasks together under explicit field mappings.
 from __future__ import annotations
 import argparse
 from hashlib import sha256
@@ -20,9 +20,9 @@ def identity(value):
         raise ValueError("Task and group identities must be nonempty strings or integers")
     return json.dumps(unicodedata.normalize('NFKC', str(value)).strip(), ensure_ascii=True)
 def normalize(rows, id_field, prompt_field, group_fields, reference_field, context_field=None):
-    separate_fields(reference_field, prompt_field, context_field, id_field)
     if not group_fields or len(group_fields) != len(set(group_fields)):
         raise ValueError("Declare unique group fields; prompt views must share a task group")
+    separate_fields(reference_field, prompt_field, context_field, id_field, *group_fields)
     records, parents, labels, ids = [], [], {}, set()
     def find(index):
         while parents[index] != index:

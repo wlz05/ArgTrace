@@ -31,7 +31,7 @@ def compile_menus(observations):
     def allowed(ids):
         return worlds if not ids else deletion[ids[0]] if len(ids) == 1 else 0
     menus = [{v: allowed(ids) for v, ids in row.items()} for row in observations]
-    # A contradiction in the complete history invalidates the priority assumption.
+    # Reject priority assumptions contradicted by the full history.
     if not all(_advance(menus, set(), 1).values()):
         return None
     return dict(menus=menus, worlds=worlds)
@@ -50,7 +50,7 @@ def freeze(model):
     versions = sorted({v for row in rows for v in row})
     bits = {v: 1 << i for i, v in enumerate(versions)}
     def successors(groups, v):
-        # Protect v alone. Any other ready version can appear before it in some world.
+        # Other ready versions may precede v.
         ready = _advance(groups, {v}, worlds)
         return sum(bits[u] for u, mask in ready.items() if u != v and not mask)
     index = {}
@@ -126,7 +126,7 @@ def needs_outside(model, live, winner):
     local = [row for row in model['menus'] if winner in row]
     if len(local) == len(model['menus']):
         return False
-    # Removed constraints cannot eliminate the old winner. Keep common deletion bits.
+    # Preserve common deletion bits when relaxing constraints.
     possible = first(dict(menus=local, worlds=model['worlds']), live)
     return any(v != winner for v in possible)
 def fit(memory, pool, limit):

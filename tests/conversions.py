@@ -130,6 +130,23 @@ class DatasetPrepareTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "disjoint"):
                 datasets.prepare(self.manifest_file([source]), self.output)
             self.assertFalse(self.output.exists())
+    def test_all_source_role_spellings_are_checked_before_adaptation(self):
+        for row in ({"subset": "test"}, {"Split": "test"}, {"extra_info": {"official_split": "test"}},
+                    {"ExtraInfo": {"source-split": "validation"}}, {"split": "train", "Subset": "test"}):
+            with self.assertRaisesRegex(ValueError, "disagrees"):
+                datasets.check_role(row, "train")
+        self.assertEqual(datasets.check_role({"Subset": "DEV"}, "validation"), {"Subset": "DEV"})
+    def test_answers_cannot_supply_groups_or_optional_scoring_inputs(self):
+        for key in ("mcp_worthiness", "tool_call_count", "grouping"):
+            source = self.source("heldout", "test")
+            if key == "grouping":
+                source[key] = dict(namespace="shared", fields=dict(group="/a"))
+            else:
+                source["mapping"][key] = "/a"
+            with self.assertRaisesRegex(ValueError, "disjoint"):
+                datasets.read_manifest(self.manifest_file([source]))
+            with self.assertRaisesRegex(ValueError, "disjoint"):
+                datasets.adapt_row({}, source, 1, 0)
     def test_crosssplit_normalized_duplicate_fails(self):
         self.manifest_file([self.source("train", "train", "Hello WORLD"),
                             self.source("test", "test", '  \uff28\uff45\uff4c\uff4c\uff4f\nworld  ')])

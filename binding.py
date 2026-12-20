@@ -961,7 +961,7 @@ def realized_transitions(records, scores, tasks, left, right):
         f"{records[right][task]['result']}:{records[right][task]['oracle']}|"
         f"{int(scores[left][task]['success'])}_to_{int(scores[right][task]['success'])}") for task in tasks))
 def match_outcomes(panel, scores, records):
-    # Define subgroups on withheld prefixes before inspecting any deployed outcomes.
+    # Define subgroups before inspecting deployed outcomes.
     strata = defaultdict(list)
     for task, row in panel['cases'].items():
         strata[row['stratum']].append(task)

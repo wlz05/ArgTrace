@@ -134,7 +134,7 @@ class ContinuationTests(unittest.TestCase):
             self.assertNotIn('next_alpha', first)
             second = self.runtime.select(identity)
             self.assertEqual(second['teacher']['structure_weight'], 0.0)
-            # Fake transport stands in for the next actual worker/tool execution, not a reward estimate.
+            # Stub transport at the worker boundary.
             result = first['dispatcher'].invoke('add', {'x': 5})
             self.executions += 1
             self.runtime.observe(identity, 'add', result, success=True, version=result['tool_version'])

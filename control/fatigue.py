@@ -255,7 +255,7 @@ def opportunity(previous, current):
         scope='symmetric_descriptive_change_in_observed_cells')
 
 def transport(previous, current):
-    # Compare observed preferences on the same ordered tasks, never fit a selector.
+    # Compare observed preferences on the same ordered tasks.
     if not isinstance(previous, (list, tuple)) or not isinstance(current, (list, tuple)) or not previous or len(previous) != len(current):
         raise ValueError('Receiver comparisons require matching nonempty task sequences')
     if any(not bandit.finite(value) for value in (*previous, *current)):

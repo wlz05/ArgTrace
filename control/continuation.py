@@ -21,7 +21,7 @@ def observed_outcome(request, receipt, correctness, *, shared_registry_hash):
         raise ValueError('A private continuation mutated shared tool memory')
     if request.execution_context_hash is not None and receipt.get('execution_context_hash') != request.execution_context_hash:
         raise ValueError('Continuation execution context changed')
-    # Bounds also reject NaN, infinity and huge integers without float overflow.
+    # Check bounds before converting large integers to floats.
     if type(correctness) not in (int, float) or not -1 <= correctness <= 1:
         raise ValueError('Unsupported official correctness scale; need a finite value in [-1,1]')
     # Official MCPBaseEnv uses -1 for no valid final answer; F1 otherwise.

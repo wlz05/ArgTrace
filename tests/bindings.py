@@ -229,7 +229,7 @@ class BindingRuntimeTests(unittest.TestCase):
         runtime, _ = self.runtime()
         identity = runtime.begin('add.x = 8', fixture.PLAN, split='validation')
         catalog = schemas(runtime.context(identity)['dispatcher'])
-        # The actor checks resolved values against canonical, not reference-union schemas.
+        # Check resolved values against canonical schemas.
         catalog = [dict(row, parameters=runtime.dispatcher.registry['semantic'][row['tool_version']]['arguments'])
                    for row in catalog]
         with self.assertRaisesRegex(ValueError, 'sampled assistant turn'):

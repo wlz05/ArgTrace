@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ArgTrace: When a Tool Call Resolves a Choice It Never Faced
 
-# Check split isolation and native evaluation contracts without model execution.
+# Check split isolation without loading models.
 from argparse import Namespace
 from contextlib import redirect_stdout
 from copy import deepcopy
@@ -47,6 +47,9 @@ class DatasetInterfacesTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 relative_path(path)
+    def test_group_pointers_cannot_encode_heldout_references(self):
+        with self.assertRaisesRegex(ValueError, "disjoint"):
+            normalize([], "/id", "/question", ["/answer/id"], "/answer")
     def test_grouped_variants_and_duplicate_prompts(self):
         rows = self.rows()
         rows[1]["task"] = rows[0]["task"]

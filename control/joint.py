@@ -103,7 +103,7 @@ class Controller:
                 break
             failures += 1
         if user_count > 1 and not replies:
-            # A newer user request invalidates prior derived evidence. The runner retains the conversation.
+            # Invalidate derived evidence after a new user request.
             scale, action, reason = "gg", "replan", "user_goal_version_changed"
             note = "ArgTrace GG: the latest user request supersedes earlier tool-derived claims. Replan from the latest request; reuse only explicitly unchanged, independently supported facts."
         elif failures >= 2:

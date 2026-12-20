@@ -35,7 +35,7 @@ def profile(spec):
               if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
     nodes = list(ast.walk(function))
     body = [node for statement in function.body for node in ast.walk(statement)]
-    # Constants remain diagnostics: mathematical constants and API identifiers can be legitimate.
+    # Constants and API identifiers can be legitimate.
     strings = [node.value for node in body if isinstance(node, ast.Constant) and isinstance(node.value, str)]
     return {"format": FORMAT, "source_sha256": sha256(source.encode("utf-8")).hexdigest(),
             "complexity": {"source_characters": len(source), "ast_nodes": len(nodes),

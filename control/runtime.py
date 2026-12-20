@@ -67,7 +67,7 @@ def seal_checkpoint(folder):
         if not path.is_file() or not path.resolve().is_relative_to(folder) or not path.stat().st_size:
             raise ValueError('Missing paired checkpoint member: '+name)
         files[name] = dict(size=path.stat().st_size, sha256=checkpoint_digest(path))
-    # Publish the commit record only after every rank and runtime file is complete.
+    # Publish only after all ranks and runtime files are complete.
     publish(folder/'checkpoint.json', json.dumps({**identity, 'files': files}, sort_keys=True, allow_nan=False))
 def verify_checkpoint(folder, *, full=True):
     if type(full) is not bool:
@@ -879,7 +879,7 @@ class Runtime:
                 context['dispatcher'].backend, task=context['task_id'])
         with self.lock, (self.root/'outcomes.jsonl').open('a', encoding='utf-8') as stream:
             stream.write(json.dumps(outcome, sort_keys=True, allow_nan=False)+'\n')
-        # Append-only evidence survives release_completed(); it does not mutate memory.
+        # Keep append-only evidence after releasing completed tasks.
         from control.binding import FORMAT as binding_format
         with self.lock, (self.root/'binding_events.jsonl').open('a', encoding='utf-8') as stream:
             json.dump({'format': binding_format, 'episode_id': identity, 'task_id': context['task_id'],
@@ -992,7 +992,7 @@ class Runtime:
             phase = state.get('native_batches')
             if not barrier(phase, self.config.get('epoch_batches'), self.config.get('actor_batches', 1)):
                 raise ValueError('Native cadence checkpoint is inside an actor window')
-        # Validate the full paired state before replacing the live public inventory.
+        # Validate both states before replacing the public inventory.
         self.dispatcher.reload()
         self.dispatcher.replace_registry(state["registry"], expected_sha256=dynamic.digest(self.dispatcher.registry))
         self.contexts.clear()

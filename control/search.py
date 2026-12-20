@@ -172,7 +172,7 @@ def adjacent(ranking):
     return ordered, pair
 
 def prompt_history(blocks, semantic_prefix):
-    # Preserve the observed rollout; change only the initial list in later inputs.
+    # Vary only the initial list in later inputs.
     if len(blocks) < 3 or len(blocks) % 2 != 1 or not semantic_prefix:
         raise ValueError('Expected a search observation after the fixed prompt and plan')
     prefix = blocks[2] if len(blocks) == 3 else semantic_prefix

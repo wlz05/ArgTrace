@@ -28,7 +28,7 @@ def build_examples(episodes: list[dict]) -> tuple[dict, list[dict], dict]:
             if name not in visible or reply_index >= len(replies):
                 counters["unmatched_response"] += 1
                 continue
-            # Verify this ordinal refers to the same next call in the saved environment history, not.
+            # Match the call ordinal against the saved environment history.
             pending, ordinal, matched = "", 0, False
             for msg in row.get("conversation_history", []):
                 if msg.get("role") == "assistant":

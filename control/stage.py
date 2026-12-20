@@ -114,7 +114,7 @@ class Engine:
         self.freeze()
     def freeze(self):
         self.registry = deepcopy(self.runtime.dispatcher.registry)
-        # Validation between batches reads the last published evidence and registry together.
+        # Read the last published evidence and registry together.
         if self.pending_registry is None:
             self.published_pool = self.witness_pool
         self.witness_deployment = None
@@ -421,7 +421,7 @@ class Engine:
             visible = context.get('operand_policy', {}).get('show_proposals', False)
             operand_probe = self.runtime.operand_probe
             hints = []
-            # Learn from unprompted copies, including when explicit links already exist.
+            # Learn from unprompted copies even when explicit links exist.
             if guidance is not None:
                 hints = [hint for tool in output['schemas'] for hint in guidance if hint['tool'] == tool['name']]
             elif self.operand_memory and (visible or not self.identification):

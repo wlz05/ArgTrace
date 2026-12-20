@@ -39,7 +39,7 @@ class MethodContractAudit(unittest.TestCase):
     def test_traced_dataflow_does_not_measure_counterfactual_benefit(self):
         source = call_record("source-call", "source", "a"*64, True, {}, 3)
         args, bindings = resolve_arguments({"x": {REFERENCE: {"call_id": "source-call", "path": ""}}}, [source])
-        # A constant-output target can receive x without needing x. Dataflow is visible; necessity or.
+        # Receiving a value does not prove the target needs it.
         target = call_record("target-call", "constant_target", "b"*64, True, args, 42, bindings)
         self.assertEqual(transition_feedback(source, target), "verified")
         self.assertNotIn("causal_benefit", target)

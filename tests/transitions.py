@@ -238,7 +238,7 @@ class TransitionTests(unittest.TestCase):
         validate_operands(checkpoint, tools)
         self.assertEqual(checkpoint['proposals'], {})
         pending = operand_witnesses(checkpoint)
-        # One question cannot supply both witnesses. The second alias survives the restart.
+        # Keep the second alias across the restart.
         same = {}
         collect_contrasts(same, candidates(aliases, 2), base)
         collect_contrasts(same, candidates(split, 2), base)

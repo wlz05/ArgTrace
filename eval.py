@@ -136,7 +136,7 @@ def canonical(text: str) -> str:
     return f"{text}\n<answer>\\boxed{{{final}}}</answer>" if final else text
 def normalized(value: object) -> str:
     text = unicodedata.normalize("NFKC", str(value or "")).casefold()
-    # TeX delimiter sizing is presentation-only; keep this narrow so that commands such as.
+    # Strip only TeX delimiter sizing commands.
     text = re.sub(r"\\(?:left|right)(?=\W|$)", "", text)
     text = re.sub(r"\b(a|an|the)\b", " ", text)
     return " ".join("".join(ch for ch in text if ch not in string.punctuation).split())
