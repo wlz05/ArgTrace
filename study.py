@@ -8,6 +8,7 @@ from control.contracts import publish, relative, strict_json
 from control.dynamic import digest
 
 FORMAT = 'evocond_study_v1'
+ACTOR_HARDWARE = {'gpu': 'NVIDIA H100', 'gpu_count': 8, 'interconnect': 'NVLink'}
 SEEDS = (42, 52, 3047, 3407)
 SUITES = {
     'main': ('searl', 'pace', 'evocond'),
@@ -90,7 +91,7 @@ def matrix(config, suite='main', seeds=SEEDS, conditions=None):
             value = deepcopy(config)
             native = condition in ('searl', 'pace')
             value['run_id'] = f'{suite}_{condition}_{seed}'
-            value['budget'].update(gpus=8, seed=seed, tail_policy='keep')
+            value['budget'].update(gpus=ACTOR_HARDWARE['gpu_count'], seed=seed, tail_policy='keep')
             value['design'] = validate(dict(format=FORMAT, suite=suite, condition=condition,
                 arm='searl' if native else 'teacher', native=native,
                 actor_batches=1 if condition == 'searl' else 2))
@@ -116,7 +117,7 @@ def inventory(values):
         suites.add(design['suite'])
         budget = settings(value['budget'])
         seed = budget['seed']
-        if type(seed) is not int or seed not in SEEDS or budget['gpus'] != 8 or name != f"{design['condition']}/seed{seed}":
+        if type(seed) is not int or seed not in SEEDS or budget['gpus'] != ACTOR_HARDWARE['gpu_count'] or name != f"{design['condition']}/seed{seed}":
             raise ValueError('Study job label, seed and eight-GPU allocation must agree')
         if not design['native']:
             options = contextual_settings(value['contextual'])

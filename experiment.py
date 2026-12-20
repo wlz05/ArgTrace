@@ -30,13 +30,14 @@ from convert import prepared, validate_official_row, question_hash
 from control.contracts import publish, relative, strict_json
 from control import search
 from namespace import install as install_packages
+from study import ACTOR_HARDWARE
 from source import reviewed
 install_packages()
 FORMAT = "evocond_searl_experiment_v1"
 PIN = "b535d6199602bd9d747fc260bd29c77764799358"
 ARMS = ("searl", "evocond", "teacher")
 HERE = Path(__file__).resolve().parent
-DEFAULTS = dict(gpus=8, batch_size=384, rollouts=8, epochs=1, max_prompt=4096,
+DEFAULTS = dict(gpus=ACTOR_HARDWARE["gpu_count"], batch_size=384, rollouts=8, epochs=1, max_prompt=4096,
                 max_response=2048, max_context=32768, max_turns=6, save_freq=5, validation_freq=5,
                 learning_rate=1e-6, seed=42, tail_policy='error', temperature=.7, top_p=.98, repetition_penalty=1.05)
 def read(path):
@@ -512,7 +513,7 @@ def validate_accelerators(devices, gpus, *, h100=False):
         raise ValueError('Declare a positive integer GPU allocation and its device inventory')
     if len(devices) < gpus:
         raise ValueError('Fewer visible GPUs than the frozen protocol requires')
-    if h100 and (gpus != 8 or len(devices) != 8):
+    if h100 and (gpus != ACTOR_HARDWARE["gpu_count"] or len(devices) != gpus):
         raise ValueError('The H100 study requires exactly eight visible actor GPUs')
     selected = devices[:gpus]
     for device in selected:
@@ -766,6 +767,8 @@ def main():
                 preview['witness_pool_sha256'] = canonical_hash(witness_pool)
         if args.collect_source_traces:
             preview['collect_source_traces'] = True
+    if frozen['config'].get('design') is not None:
+        preview['actor_hardware'] = dict(ACTOR_HARDWARE)
     print(json.dumps(dict(preview, log=env['LOG_PATH'])))
     if not args.run:
         return

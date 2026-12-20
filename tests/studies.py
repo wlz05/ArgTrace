@@ -94,6 +94,16 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(frozen['schedule']['total_teacher_evaluations'], 0)
         self.assertEqual(frozen['config']['contextual']['maximum_windows'], 1)
 
+    def test_all_study_suites_request_one_eight_gpu_nvlink_node(self):
+        expected = {'gpu': 'NVIDIA H100', 'gpu_count': 8, 'interconnect': 'NVLink'}
+        self.assertEqual(study.ACTOR_HARDWARE, expected)
+        self.assertEqual(experiment.DEFAULTS['gpus'], expected['gpu_count'])
+        for suite in study.SUITES:
+            values = study.matrix(self.config(), suite, [42])
+            self.assertTrue(values, suite)
+            for job in values.values():
+                self.assertEqual(job['budget']['gpus'], expected['gpu_count'], suite)
+
     def test_main_preserves_native_graph_and_names_cadence_control(self):
         values = study.matrix(self.config(), 'main')
         self.assertEqual(len(values), 12)

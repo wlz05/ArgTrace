@@ -17,7 +17,7 @@ def recipes(config):
     for seed in SEEDS:
         value = deepcopy(config)
         value['run_id'] = 'evocond'+str(seed)
-        value.setdefault('budget', {}).update(gpus=8, seed=seed)
+        value.setdefault('budget', {}).update(gpus=study.ACTOR_HARDWARE['gpu_count'], seed=seed)
         value.setdefault('contextual', {}).update(seed=seed)
         result.append((seed, value))
     return result
@@ -85,7 +85,8 @@ def main(argv=None):
     folder = args.root/args.suite
     if args.stage == 'configs':
         report = study.write(HERE/folder, values) if args.run else study.inventory(values)
-        print(json.dumps(dict(root=folder.as_posix(), run=args.run, gpu_started=False, **report)))
+        print(json.dumps(dict(root=folder.as_posix(), run=args.run, gpu_started=False,
+                              actor_hardware=study.ACTOR_HARDWARE, **report)))
         return
     if args.resume and len(values) != 1:
         parser.error('--resume requires exactly one condition and seed')

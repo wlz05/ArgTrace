@@ -27,7 +27,7 @@ python -B test.py --pattern priorities.py
 ## Requirements
 
 - Linux with NVIDIA drivers and a CUDA-compatible PyTorch installation.
-- Allocate all eight GPUs on the same server for distributed actor training.
+- Distributed actor training uses 8 NVIDIA H100 GPUs connected by NVLink on a single node.
 - Python 3.10 or newer, Ray, vLLM, Transformers, PyArrow, and the dependencies of the bundled SEARL runtime.
 - An isolated tool-execution service, a Wikipedia retrieval service, and a separate final-scoring allocation.
 
@@ -38,7 +38,7 @@ nvidia-smi -L
 nvidia-smi topo -m
 ```
 
-Main and ablation launch checks require eight visible H100 GPUs and reject mixed GPU models, named MIG devices, and reduced-memory slices. Check the NVLink paths in the topology output. Keep search services outside the actor allocation.
+The `actor_hardware` field in the configuration preview describes the target allocation. Study launch checks require eight visible H100 GPUs and reject mixed GPU models, named MIG devices, and reduced-memory slices. Verify the NVLink paths in the topology output. Keep search services outside the actor allocation.
 
 The actor is Qwen3-4B. Tool retrieval uses e5-base-v2. The released native entry disables reward-model rollouts and uses its answer, format, and tool-call reward functions during training and online validation. Final benchmark scoring loads Qwen3-32B with the offline judge, after training or on another allocation. The upstream QwQ-32B configuration is inactive in this recipe.
 
