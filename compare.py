@@ -6,7 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
 import re
+from state.data import project_arguments
 from eval import NAMES, answer, corpus, digest, local_correct
 def predictions(path: Path) -> dict[str, dict]:
     values: dict[str, dict] = {}
@@ -65,7 +67,7 @@ def main() -> None:
     parser.add_argument("--split", default="test", choices=("valid", "test"))
     parser.add_argument("--evolt", required=True)
     parser.add_argument("--argtrace", "--evocond", dest="evocond", required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(project_arguments(sys.argv[1:]))
     print(json.dumps(compare(Path(args.data), args.name, args.split, Path(args.evolt), Path(args.evocond)), ensure_ascii=True, indent=2))
 if __name__ == "__main__":
     main()

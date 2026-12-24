@@ -5,8 +5,21 @@ from __future__ import annotations
 import json
 from math import isfinite
 from typing import Any, Mapping, TypeVar
+PROJECT_NAME = "ArgTrace"
 Item = TypeVar("Item")
 FIELDS = {"dataset", "datasetname", "benchmark", "benchmarkname"}
+def name_key(value: str) -> str:
+    return value.lower()
+def project_arguments(values: list[str]) -> list[str]:
+    flag = "--" + name_key(PROJECT_NAME)
+    result = values.copy()
+    for index, value in enumerate(values):
+        if value == "--":
+            break
+        option, separator, argument = value.partition("=")
+        if name_key(option) == flag:
+            result[index] = flag + separator + argument
+    return result
 def reject(value: str) -> None:
     raise ValueError(f"Nonfinite JSON number: {value}")
 
@@ -28,7 +41,7 @@ def decode(text: str) -> Any:
 def lower(value: Any) -> str:
     if not isinstance(value, str):
         raise TypeError("Dataset name must be a string")
-    result = value.strip().lower()
+    result = name_key(value.strip())
     if not result:
         raise ValueError("Dataset name must not be empty")
     return result

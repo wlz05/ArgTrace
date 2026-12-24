@@ -8,6 +8,7 @@ from hashlib import sha256
 import json
 from math import isfinite
 from pathlib import Path
+import sys
 import re
 from threading import Lock
 import time
@@ -16,6 +17,7 @@ from typing import Any, Mapping
 from control.bridge import EvoltBridge
 from control.guard import canonical, intervene
 from control.gate import decide, initial_user, settings, validate_model
+from state.data import project_arguments
 from state.record import Journal, local
 CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
 IDENTIFIER = re.compile(r"<?(?:[A-Za-z]+)?Candidate\{?(?:(?:[A-Za-z]+)?Candidate)?(\d+)\}?>?", re.IGNORECASE)
@@ -83,7 +85,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--trace-context", action="store_true", help="Record visible request schemas/prefixes for TRAIN-only supervision")
     parser.add_argument("--training-temperature", type=float, default=0.0,
                         help="Sample policy rollouts only with --trace-context")
-    return parser.parse_args()
+    return parser.parse_args(project_arguments(sys.argv[1:]))
 def check_state_experiment(args: argparse.Namespace) -> None:
     if args.state_experiment == "legacy":
         return

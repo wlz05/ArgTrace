@@ -17,13 +17,13 @@ from flow.world import Governor
 from model.client import Http, Rule, load
 from model.audit import Monitor
 from control.scoring import Reference
-from state.data import lower, normalize
+from state.data import PROJECT_NAME, lower, normalize
 from state.record import Journal, document, rows
 from state.schema import Budget, Observation, Scale, Snapshot
 from state.store import Store
 from state.task import Terminal
 def arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="evocond")
+    parser = argparse.ArgumentParser(prog=PROJECT_NAME)
     parser.add_argument("task")
     parser.add_argument("--constraint", action="append", default=[])
     parser.add_argument("--state", default="{}")

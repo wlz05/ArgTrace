@@ -6,12 +6,16 @@ A tool call can rule out an argument source even when the eventual winner is abs
 
 ## Pipeline
 
+<div align="center">
+
 | Stage | Input and decision | Output |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | Plan and align | Decompose the goal into dependent subtasks. Align tool descriptions with capability identities while keeping execution order in a separate store. | A ready subtask and a semantic shortlist. |
 | Admit a tool | Retrieve similar descriptions. Check the interface and compare behavior on distinct inputs before sharing a capability. | A new or shared capability with an immutable tool version. |
 | Update evidence | Collect argument exclusions from successful, unprompted training calls. Aggregate ordered feedback by version pair and base question. | Source constraints and transition weights published at the training barrier. |
 | Bind and rerank | Resolve the live source under every single-question deletion. The teacher retains only the score adjustment common to all deletions. | An optional live reference and a ranked tool list. |
+
+</div>
 
 ## Run the priority study
 
@@ -65,11 +69,15 @@ Run commands from the repository root in a Linux shell. Place the exact dependen
 
 Use the Tool-Star reinforcement learning pool for training. Keep online validation separate from the final GSM8K, MATH500, AIME24, HotpotQA, 2WikiMultihopQA, MuSiQue and Bamboogle evaluations.
 
+<div align="center">
+
 | Role | Membership | Output |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | Training | Training records only | `assets/splits/train.parquet` |
 | Validation | Fixed development questions for checkpoint selection | `assets/splits/validation.parquet` |
 | Test | Held-out benchmark questions | `assets/splits/test.parquet` |
+
+</div>
 
 Keep each release assignment intact. Check the actual questions and task groups across roles, including online validation files whose names contain `test`. A filename alone cannot establish membership.
 
@@ -94,14 +102,18 @@ The converter prepares the declared inputs under `assets/splits`; `dataset_audit
 
 Set the following fields in `configs/contextual.json` before generating the study matrix:
 
+<div align="center">
+
 | Field | Required artifact or service |
-|---|---|
+|:---:|:---:|
 | `model` and `initialization` | Common initial Qwen3-4B weights and their pretrained or cold-start provenance |
 | `encoder` | Local e5-base-v2 weights used by retrieval and conditional memory |
 | `datasets` and `dataset_provenance` | The three completed Parquet roles and their matching preparation mode |
 | `search_url` | The running Wikipedia service's `/retrieve` endpoint |
 | `isolation_config` | Actual executor endpoint, deployment identity, and enforced execution limits |
 | `isolation_receipt` | Matching, current deployment inspection receipt |
+
+</div>
 
 The bundled retrieval server serves port 5003. Start it on its own allocation with the corpus and index built for the declared e5 encoder:
 
@@ -252,13 +264,17 @@ The report checks the checkpoint, runtime, export and score identities. It pairs
 
 The `identification` suite keeps tools in semantic order. The stage controller hides learned hints during training, including hints from confirmed transfers. The actor can still write explicit references. Only successful training episodes contribute evidence. The source rules use these observations to suggest a live argument at evaluation time.
 
+<div align="center">
+
 | Step | Equations | Implementation |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | Construct comparable observations | (1)–(4) | `_contrast_sources`, `_group_values`, `record_matches` |
 | Identify a stable source | (5)–(9) | `record_exclusions`, `identify_sources` |
 | Compare evidence rules | (10)–(12) | `identify_sources`, `identification_effects` |
 | Resolve a live reference | (13)–(15) | `fit_identification_banks`, `_match_choices`, `operands` |
 | Test a source substitution | (16) | `replay_source`, `match_panel` |
+
+</div>
 
 ### Construct comparable observations
 
@@ -408,11 +424,15 @@ Write $\operatorname{one}(S,P)$ for the sole element of $S$ if $S$ is a singleto
 \tag{12}
 ```
 
+<div align="center">
+
 | Comparison | What changes | What to measure |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | `gated` to `separation` | Remove the independent all-equal requirement | Which correct and incorrect suggestions become available? |
 | `separation` to `joint` | Use every match set | Separate new choices from complementary evidence and withdrawals due to contradictions. |
 | `joint` to `stable` | Require survival after one question is removed | How many decoys and correct suggestions are withdrawn? |
+
+</div>
 
 Within one fixed group, `stable` can only keep or withdraw the `joint` choice. Several groups can compete for the same field at deployment. The final hint can therefore change even when each individual group obeys this property.
 
@@ -541,8 +561,10 @@ ArgTrace stores a producer version and output path together with a consumer vers
 
 A source substitution probe keeps the execution prefix fixed and changes which available result supplies the argument. Replaying the consumer isolates the effect of the source choice from tool order and hint exposure.
 
+<div align="center">
+
 | Condition | What the actor receives |
-|---|---|
+|:---:|:---:|
 | `searl` | The pinned SEARL tool graph and native actor cadence |
 | `pace` | The same SEARL tool graph with the two-batch actor cadence |
 | `evocond` | The original relation-ordering policy |
@@ -550,6 +572,8 @@ A source substitution probe keeps the execution prefix fixed and changes which a
 | `explicit` | The same interface with hints learned from explicit transfers |
 | `recurrence` | Confirmed hints and provisional hints from distinct literal values on two base questions |
 | `dataflow` | Confirmed hints and provisional hints supported by alias and separation across base questions |
+
+</div>
 
 Run the existing `configs`, `prepare`, `train`, and `evaluate` stages with `--suite dataflow` on a fresh study root. Start every condition from the same weights and splits. Phase reports distinguish pending candidates, new proposals, confirmations, and write-eligible rollouts. The summary compares `dataflow` with `recurrence`, explicit-only learning, SEARL, and its cadence control. Each contrast covers the complete policy, including its candidate eligibility and trained actor. Read the hint coverage and source replay reports alongside pass@1 to locate any change.
 
@@ -682,14 +706,18 @@ The four rules cover all deterministic mappings from two observed orders to two 
 
 The `pooled` bank shares support across the two orders when both have been observed and every separating outcome in both orders selects the same producer. It counts the union of question IDs against the same minimum of two. Repeating one question in both orders still supplies only one independent witness. When either order is unobserved or the orders disagree, the bank uses the decision learned for the current order. All banks use the same reference syntax. The pooling rule runs once when the bank is fitted.
 
+<div align="center">
+
 | Comparison | Question |
-| --- | --- |
+| :---: | :---: |
 | `identity` vs `consensus` | What changes when an order-specific decision can replace an unconditional source? |
 | `consensus` vs `localized` (`min1`) | Does confining a conflict to its observed order recover useful guidance? Both use the same eligible families and can act on one separating question in the current order. |
 | `localized` vs `conditional` (`min2`) | What does requiring a second independent question in the current order change in live execution? Both keep conflicts local. |
 | `min1` vs `min2`, `min4`, `min8` | How much source coverage and error change as same-order support rises? The recorded observations and admitted families are fixed. |
 | `consensus` vs `conditional` | What is the combined effect of changing the conflict scope and the minimum support? |
 | `conditional` vs `pooled` | Can the same number of independent questions cover more source choices when both observed orders agree on a producer? |
+
+</div>
 
 **Existing traces.** Use the validation and test artifacts from the equal-count diagnostic above. A study judge manifest with a single `withheld` arm is accepted for validation. This pilot fits literal rules on successful validation questions and scores choices on untouched test prefixes without loading an actor.
 
@@ -704,11 +732,15 @@ The pilot reports correct choices, wrong choices and abstentions for all four pr
 
 For question $q$, let $S_q$ be the intersection of its informative match sets across calls and rollouts. Each question contributes once. All three rules share the same retained groups and require support from at least two different questions.
 
+<div align="center">
+
 | Rule | Source suggested |
-| --- | --- |
+| :---: | :---: |
 | `singleton` | The unanimous source across calls with a unique match, supported by at least two questions. |
 | `frequency` | The unique source appearing in the most question sets, with at least two votes. |
 | `intersection` | The sole member of $\bigcap_q S_q$. |
+
+</div>
 
 When every question leaves several candidates and their intersection has size one, `complementary` measures what ambiguous observations add over unique matches. Frequency also selects that survivor. The sharper test is `conflict`. If three questions support A and a fourth excludes A, frequency can still recommend A. Read `conflict_frequency_to_intersection` for both wrong choices avoided and correct choices lost. The inference assumes a stable direct copy within the group. A value computed independently can fit the same observations.
 
